@@ -1,0 +1,2646 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ग्रामीण डिजिटल खाता - Offline & Cloudflare Sync</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Noto Sans Devanagari & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- jsPDF for Auto-PDF Backup on Date-to-Date Delete -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+            background: linear-gradient(160deg, #e0f2fe 0%, #ccfbf1 35%, #e0f7fa 70%, #dbeafe 100%);
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+        /* Water Ripple & Floating Card Animations */
+        @keyframes waterDrift {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-5px) rotate(0.25deg); }
+        }
+        @keyframes rippleWave {
+            0% { transform: translate(-50%, -50%) scale(0.8); opacity: 0.45; }
+            100% { transform: translate(-50%, -50%) scale(2.4); opacity: 0; }
+        }
+        @keyframes bubbleRise {
+            0% { transform: translateY(100vh) scale(0.6); opacity: 0; }
+            20% { opacity: 0.45; }
+            80% { opacity: 0.35; }
+            100% { transform: translateY(-10vh) scale(1.15); opacity: 0; }
+        }
+        .water-bubble {
+            position: fixed;
+            bottom: -40px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.85), rgba(56,189,248,0.18));
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            pointer-events: none;
+            z-index: 1;
+            animation: bubbleRise linear infinite;
+        }
+        .anuraj-watermark-layer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 2;
+            overflow: hidden;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-around;
+            gap: 5rem;
+            opacity: 0.055;
+            transform: rotate(-24deg) scale(1.25);
+            user-select: none;
+        }
+        .anuraj-watermark-layer span {
+            font-size: 2.25rem;
+            font-weight: 900;
+            letter-spacing: 0.35em;
+            color: #0369a1;
+            white-space: nowrap;
+        }
+        .tab-active {
+            background: linear-gradient(135deg, #0369a1 0%, #0d9488 100%);
+            color: #ffffff;
+            box-shadow: 0 10px 22px -4px rgba(3, 105, 161, 0.38);
+            transform: translateY(-2px);
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.78);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.88);
+            box-shadow: 0 12px 30px -10px rgba(14, 116, 144, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease, border-color 0.35s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-4px) scale(1.006);
+            box-shadow: 0 18px 36px -10px rgba(2, 132, 199, 0.24), inset 0 1px 0 rgba(255, 255, 255, 1);
+            border-color: rgba(125, 211, 252, 0.9);
+        }
+        .float-on-water {
+            animation: waterDrift 5.5s ease-in-out infinite;
+        }
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(16px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes modalPop {
+            from { opacity: 0; transform: scale(0.92) translateY(12px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            70% { transform: scale(1.15); opacity: 0; }
+            100% { transform: scale(0.95); opacity: 0; }
+        }
+        .animate-entry {
+            animation: fadeSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .modal-animate {
+            animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+        .sync-pulse::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 9999px;
+            border: 2px solid currentColor;
+            animation: pulse-ring 1.5s infinite;
+        }
+        @media print {
+            body * { visibility: hidden; }
+            #printableReceiptArea, #printableReceiptArea * { visibility: visible; }
+            #printableReceiptArea {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white !important;
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-gray-800 pb-20 sm:pb-8 relative">
+
+    <!-- Ambient Water Bubbles & ANURAJ Watermark -->
+    <div aria-hidden="true" class="anuraj-watermark-layer">
+        <span>ANURAJ</span><span>ANURAJ</span><span>ANURAJ</span>
+        <span>ANURAJ</span><span>ANURAJ</span><span>ANURAJ</span>
+        <span>ANURAJ</span><span>ANURAJ</span><span>ANURAJ</span>
+        <span>ANURAJ</span><span>ANURAJ</span><span>ANURAJ</span>
+    </div>
+    <div aria-hidden="true" class="water-bubble" style="left:8%; width:26px; height:26px; animation-duration:13s; animation-delay:0s;"></div>
+    <div aria-hidden="true" class="water-bubble" style="left:28%; width:18px; height:18px; animation-duration:10s; animation-delay:3s;"></div>
+    <div aria-hidden="true" class="water-bubble" style="left:54%; width:32px; height:32px; animation-duration:15s; animation-delay:1.5s;"></div>
+    <div aria-hidden="true" class="water-bubble" style="left:76%; width:20px; height:20px; animation-duration:11s; animation-delay:4s;"></div>
+    <div aria-hidden="true" class="water-bubble" style="left:90%; width:28px; height:28px; animation-duration:14s; animation-delay:2s;"></div>
+
+    <!-- Top Navigation & Cloudflare Sync Bar -->
+    <header class="bg-gradient-to-r from-sky-950 via-cyan-900 to-teal-900 text-white sticky top-0 z-30 shadow-xl border-b border-cyan-500/30 backdrop-blur-md">
+        <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+            <!-- Brand Title -->
+            <div class="flex items-center gap-2.5">
+                <div class="bg-gradient-to-br from-cyan-300/25 to-teal-400/20 p-2.5 rounded-2xl backdrop-blur-xs border border-white/20 shadow-inner">
+                    <i data-lucide="waves" class="w-6 h-6 text-cyan-200"></i>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold leading-tight tracking-wide flex items-center gap-2">
+                        <span>मेरा ग्रामीण खाता</span>
+                        <span class="text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-cyan-400/20 text-cyan-200 border border-cyan-300/30">ANURAJ</span>
+                    </h1>
+                    <p class="text-[11px] text-cyan-200 flex items-center gap-1">
+                        <i data-lucide="shield-check" class="w-3 h-3 text-teal-300"></i> सुरक्षित व्यक्तिगत हिसाब • Offline & Cloud Sync
+                    </p>
+                </div>
+            </div>
+
+            <!-- Action & Sync Controls -->
+            <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                <!-- Google Sign-In / User Account Pill -->
+                <button id="googleAuthBtn" onclick="openGoogleAuthModal()" class="px-2.5 py-1.5 bg-white hover:bg-gray-100 text-gray-800 rounded-xl transition flex items-center gap-1.5 text-xs font-bold shadow-sm active:scale-95" title="Google ID से लॉगिन करें">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                    </svg>
+                    <span id="googleAuthBtnText" class="max-w-[110px] truncate">Google Sign-In</span>
+                </button>
+
+                <!-- Date-to-Date Statement / Parchi Button -->
+                <button onclick="openStatementModal()" class="px-3 py-2 bg-amber-400 hover:bg-amber-300 text-emerald-950 rounded-xl transition flex items-center gap-1.5 text-xs font-bold shadow-sm active:scale-95" title="तारीख से तारीख हिसाब और पर्ची">
+                    <i data-lucide="receipt" class="w-4 h-4"></i>
+                    <span>हिसाब पर्ची</span>
+                </button>
+
+                <!-- Date-to-Date Auto-PDF Delete Button -->
+                <button onclick="openDateRangeDeleteModal()" class="px-3 py-2 bg-rose-500/90 hover:bg-rose-500 text-white rounded-xl transition flex items-center gap-1.5 text-xs font-bold shadow-sm active:scale-95 border border-rose-300/30" title="तारीख से तारीख डेटा हटाएं (ऑटो PDF बैकअप सहित)">
+                    <i data-lucide="file-down" class="w-4 h-4 text-amber-200"></i>
+                    <span class="hidden sm:inline">तारीख डिलीट (PDF)</span>
+                </button>
+
+                <!-- Flexible Template Builder Button -->
+                <button onclick="openTemplateBuilderModal()" class="px-3 py-2 bg-indigo-500/90 hover:bg-indigo-500 text-white rounded-xl transition flex items-center gap-1.5 text-xs font-bold shadow-sm active:scale-95 border border-indigo-300/30" title="नया हिसाब टेम्पलेट बनाएं या बदलें">
+                    <i data-lucide="layout-template" class="w-4 h-4 text-amber-200"></i>
+                    <span class="hidden sm:inline">टेम्पलेट जोड़ें</span>
+                </button>
+
+                <!-- Cloudflare Worker Settings -->
+                <button onclick="openCloudflareModal()" class="p-2 bg-white/10 hover:bg-white/20 rounded-xl transition flex items-center gap-1.5 text-xs font-medium" title="Cloudflare Worker सेटिंग्स">
+                    <i data-lucide="cloud-cog" class="w-4 h-4 text-orange-300"></i>
+                    <span class="hidden md:inline">CF API</span>
+                </button>
+
+                <!-- Connection & Sync Status Badge -->
+                <div id="syncStatusBadge" onclick="triggerManualSync()" class="cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-950/60 border border-emerald-500/40 transition">
+                    <span id="statusDot" class="relative w-2.5 h-2.5 rounded-full bg-emerald-400 sync-pulse"></span>
+                    <span id="statusText">Online • सिंक है</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-5xl w-full mx-auto px-3 sm:px-6 pt-4 space-y-5 flex-1 relative z-10">
+
+        <!-- Modern Interactive Hero Banner & Smart Mini Meter -->
+        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-sky-900 via-cyan-800 to-teal-900 text-white p-4 sm:p-5 shadow-xl border border-cyan-400/25 animate-entry float-on-water">
+            <div class="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-cyan-300/20 blur-2xl pointer-events-none"></div>
+            <div class="absolute -left-10 -bottom-10 w-36 h-36 rounded-full bg-teal-300/20 blur-2xl pointer-events-none"></div>
+            <div class="absolute right-4 bottom-2 text-[10px] font-black tracking-[0.3em] text-white/20 pointer-events-none select-none">ANURAJ</div>
+            <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="space-y-1">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-amber-200">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
+                        <span id="heroCategoryBadge">डेयरी हिसाब • लाइव मीटर</span>
+                    </div>
+                    <div class="flex items-baseline gap-3 flex-wrap pt-1">
+                        <span class="text-xs text-emerald-200">इस श्रेणी का शेष:</span>
+                        <span id="statPendingAmount" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-300">₹0</span>
+                        <span id="statEntryCount" class="text-xs px-2 py-0.5 rounded-lg bg-white/10 text-emerald-100">0 एंट्री</span>
+                    </div>
+                </div>
+
+                <!-- Interactive Visual Progress Bar + Quick Action -->
+                <div class="flex-1 max-w-md space-y-2">
+                    <div class="flex items-center justify-between text-xs font-medium">
+                        <span class="text-emerald-200">जमा: <b id="statPaidAmount" class="text-white">₹0</b></span>
+                        <span class="text-emerald-200">कुल: <b id="statTotalAmount" class="text-white">₹0</b></span>
+                    </div>
+                    <div class="w-full h-2.5 bg-black/30 rounded-full overflow-hidden p-0.5 border border-white/10">
+                        <div id="paymentProgressBar" class="h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-400 to-teal-300 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-emerald-200/90">
+                        <span id="paymentPercentLabel">0% भुगतान पूरा</span>
+                        <span id="statUnsyncedCount" class="font-semibold text-amber-200">ऑटो-सिंक चालू</span>
+                    </div>
+                </div>
+            </div>
+            <span id="statLastSync" class="hidden"></span>
+        </section>
+
+        <!-- Dynamic Flexible Category Navigation Tabs -->
+        <nav id="categoryTabsNav" class="glass-card p-1.5 rounded-2xl shadow-sm flex items-center gap-1.5 overflow-x-auto">
+            <!-- Tabs dynamically injected from CATEGORIES + Custom Templates -->
+        </nav>
+
+        <!-- Dynamic Entry Form Card -->
+        <section class="glass-card rounded-3xl shadow-lg overflow-hidden animate-entry border border-cyan-200/80">
+            <div class="bg-gradient-to-r from-sky-900 via-cyan-800 to-teal-800 text-white px-4 py-3 flex items-center justify-between flex-wrap gap-2">
+                <h2 id="formHeaderTitle" class="font-bold text-sm sm:text-base flex items-center gap-2">
+                    <i data-lucide="zap" class="w-5 h-5 text-amber-300"></i>
+                    <span>नया डेयरी हिसाब जोड़ें</span>
+                </h2>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="openTemplateBuilderModal()" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-amber-200 border border-white/20 transition flex items-center gap-1">
+                        <i data-lucide="sliders-horizontal" class="w-3 h-3"></i>
+                        <span>फ़ील्ड बदलें</span>
+                    </button>
+                    <button type="button" onclick="duplicateLastEntry()" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-400 text-emerald-950 hover:bg-amber-300 transition flex items-center gap-1" title="पिछली एंट्री की दरें भरें">
+                        <i data-lucide="copy-plus" class="w-3 h-3"></i>
+                        <span>पिछला दोहराएं</span>
+                    </button>
+                </div>
+            </div>
+
+            <form id="hisabForm" onsubmit="handleFormSubmit(event)" class="p-4 space-y-4">
+                <!-- Interactive Quick Date Pills & Account Bar -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50/90 p-2.5 rounded-2xl border border-slate-200/80">
+                    <div class="flex items-center gap-2">
+                        <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold text-xs">
+                            <i data-lucide="user-check" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <span id="formAccountOwnerLabel" class="block text-xs font-bold text-slate-900">मेरा व्यक्तिगत खाता</span>
+                            <button type="button" onclick="openGoogleAuthModal()" class="text-[10px] font-bold text-emerald-700 hover:underline">खाता ID बदलें</button>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button type="button" onclick="setQuickEntryDate(0)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-900 hover:bg-emerald-200 transition">आज</button>
+                        <button type="button" onclick="setQuickEntryDate(-1)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-gray-200 text-gray-700 hover:bg-gray-100 transition">कल</button>
+                        <input type="date" id="entryDate" required
+                            class="px-2.5 py-1 bg-white border border-gray-300 rounded-lg text-xs font-semibold text-gray-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                </div>
+
+                <!-- Interactive Tap-Chip & Stepper Dynamic Fields -->
+                <div id="dynamicFieldsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- Injected by JS as interactive pill selectors & quick-step inputs -->
+                </div>
+
+                <!-- Live Interactive Bill & Quick-Pay Bar -->
+                <div class="bg-gradient-to-br from-emerald-50 via-teal-50/70 to-amber-50/50 border border-emerald-200 rounded-2xl p-3.5 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+                        <!-- Live Total Display / Input -->
+                        <div class="bg-white rounded-xl p-2.5 border border-emerald-200 shadow-2xs">
+                            <div class="flex items-center justify-between">
+                                <label class="text-[11px] font-bold text-emerald-800">कुल बिल (₹) *</label>
+                                <span id="liveCalcFormulaBadge" class="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">ऑटो जोड़</span>
+                            </div>
+                            <input type="number" step="any" inputmode="decimal" id="totalAmount" required placeholder="0.00"
+                                class="w-full mt-0.5 text-xl font-extrabold text-emerald-950 bg-transparent outline-none">
+                        </div>
+
+                        <!-- Paid Amount with Instant Full/Half Tap Chips -->
+                        <div class="bg-white rounded-xl p-2.5 border border-blue-200 shadow-2xs">
+                            <div class="flex items-center justify-between gap-1">
+                                <label class="text-[11px] font-bold text-blue-800">जमा किया (₹)</label>
+                                <div class="flex gap-1">
+                                    <button type="button" onclick="applyQuickPaid('full')" class="px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 text-[10px] font-bold transition">पूरा</button>
+                                    <button type="button" onclick="applyQuickPaid('half')" class="px-1.5 py-0.5 rounded bg-blue-100 hover:bg-blue-200 text-blue-900 text-[10px] font-bold transition">आधा</button>
+                                    <button type="button" onclick="applyQuickPaid('zero')" class="px-1.5 py-0.5 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 text-[10px] font-bold transition">0</button>
+                                </div>
+                            </div>
+                            <input type="number" step="any" inputmode="decimal" id="paidAmount" value="0" placeholder="0.00"
+                                class="w-full mt-0.5 text-lg font-bold text-blue-900 bg-transparent outline-none">
+                        </div>
+
+                        <!-- Payment Date & Quick Note -->
+                        <div class="space-y-1.5">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[11px] font-semibold text-gray-600 shrink-0">जमा तारीख:</span>
+                                <input type="date" id="paidDate"
+                                    class="w-full px-2 py-1 bg-white border border-gray-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <input type="text" id="entryNote" placeholder="✍️ विवरण (जैसे: रामू डेयरी, शर्मा चक्की...)"
+                                class="w-full px-2.5 py-1.5 bg-white border border-gray-200 rounded-lg text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 hover:from-emerald-800 hover:to-teal-700 active:scale-[0.99] text-white font-bold rounded-xl text-sm shadow-md shadow-emerald-700/20 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="check-circle" class="w-4 h-4 text-amber-300"></i>
+                        <span>हिसाब तुरंत जोड़ें</span>
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- Interactive Visual Ledger Timeline Section -->
+        <section class="space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <h3 class="font-bold text-gray-800 text-base flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span id="listSectionTitle">मेरा डेयरी हिसाब</span>
+                </h3>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                    <div class="relative flex-1 sm:w-56">
+                        <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="searchInput" oninput="renderRecords()" placeholder="खोजें..."
+                            class="w-full pl-9 pr-3 py-1.5 bg-white border border-gray-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div class="flex bg-white p-1 rounded-xl border border-gray-200 text-xs font-bold">
+                        <button type="button" onclick="setListFilter('all')" id="filterBtn-all" class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white transition">सभी</button>
+                        <button type="button" onclick="setListFilter('pending_due')" id="filterBtn-pending_due" class="px-2.5 py-1 rounded-lg text-gray-600 hover:bg-gray-100 transition">बाकी</button>
+                        <button type="button" onclick="setListFilter('paid_only')" id="filterBtn-paid_only" class="px-2.5 py-1 rounded-lg text-gray-600 hover:bg-gray-100 transition">जमा</button>
+                    </div>
+                    <input type="hidden" id="filterSyncStatus" value="all">
+                </div>
+            </div>
+
+            <!-- Interactive Cards Timeline Container -->
+            <div id="recordsList" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <!-- Cards rendered dynamically -->
+            </div>
+        </section>
+
+        <!-- Subtle Footer Watermark -->
+        <footer class="text-center pt-2 pb-4 text-[11px] font-bold tracking-widest text-sky-900/50 select-none">
+            WATERMARK • ANURAJ DIGITAL KHATA • FLOATING LEDGER
+        </footer>
+    </main>
+
+    <!-- Toast Notification Banner -->
+    <div id="toastNotification" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden">
+        <div class="bg-gray-900 text-white px-4 py-2.5 rounded-2xl shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2.5 border border-gray-700">
+            <span id="toastIcon">✅</span>
+            <span id="toastMessage">डेटा सुरक्षित हो गया</span>
+        </div>
+    </div>
+
+    <!-- Google Sign-In Account Modal -->
+    <div id="googleAuthModal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
+            <div class="bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+                    <h3 class="font-bold text-base">Google OAuth सुरक्षित लॉगिन व सुरक्षा नियम</h3>
+                </div>
+                <button onclick="closeGoogleAuthModal()" class="p-1 hover:bg-white/20 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 text-sm overflow-y-auto">
+                <!-- Strict Security Rule Banner -->
+                <div class="bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-950 space-y-1.5">
+                    <p class="font-bold flex items-center gap-1.5 text-amber-900">
+                        <i data-lucide="lock" class="w-4 h-4 text-amber-700"></i>
+                        <span>कड़ा सुरक्षा नियम (दोनों ऐप्स के लिए अलग व सुरक्षित लॉक):</span>
+                    </p>
+                    <ul class="list-disc pl-4 space-y-1 text-[11px] leading-relaxed">
+                        <li><b>केवल फोन में सक्रिय Gmail ID:</b> केवल वही व्यक्ति साइन-इन कर सकता है जिसके फोन/ब्राउज़र में वह Gmail ID पहले से Google से लॉगिन और सत्यापित (Verified) है।</li>
+                        <li><b>दोनों ऐप्स का 100% आइसोलेशन:</b> आपका पुराना ऐप <code>artifacts/anuraj-eye-app</code> में चलता रहेगा और यह ऐप <code>artifacts/gramin-khata</code> में—दोनों एक-दूसरे का डेटा कभी नहीं छू सकते।</li>
+                        <li><b>UID-आधारित डेटाबेस लॉक:</b> हर यूज़र केवल अपने <code>auth.uid</code> का ही डेटा पढ़ और लिख सकता है।</li>
+                    </ul>
+                </div>
+
+                <!-- Live Firebase Google Sign-In Section (Pre-connected to anuraj-eye Realtime DB) -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-800">1. एक-क्लिक Google Sign-In (फोन की Gmail ID से)</span>
+                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Realtime DB: anuraj-eye</span>
+                    </div>
+                    <p class="text-[11px] text-gray-600">नीचे बटन दबाकर सीधे अपने फोन में खुली Gmail ID से सुरक्षित लॉगिन और रियल-टाइम क्लाउड सिंक शुरू करें।</p>
+                    <button type="button" onclick="initiateDeviceGoogleSignIn()" class="w-full py-2.5 px-4 bg-white hover:bg-gray-50 text-gray-800 border border-gray-300 font-bold rounded-xl text-xs shadow-xs flex items-center justify-center gap-2.5 transition active:scale-98">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+                            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                        </svg>
+                        <span>फोन में खुली Google ID से Sign-In करें</span>
+                    </button>
+                </div>
+
+                <!-- Exact Realtime Database Security Rules for Both Apps -->
+                <details class="bg-gray-900 text-gray-200 rounded-xl p-3 text-xs" open>
+                    <summary class="cursor-pointer font-semibold text-emerald-300 flex items-center gap-1.5">
+                        <span>🛡️ Realtime Database Security Rules (दोनों ऐप्स के लिए सुरक्षित)</span>
+                    </summary>
+                    <pre class="mt-2 overflow-x-auto text-[11px] leading-relaxed text-amber-200"><code>{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "artifacts": {
+      "anuraj-eye-app": {
+        "users": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      },
+      "gramin-khata": {
+        "users": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    }
+  }
+}</code></pre>
+                </details>
+
+                <div id="loggedInProfileBox" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] text-emerald-700 font-semibold">सत्यापित सक्रिय Google ID:</p>
+                        <p id="activeGoogleUserDisplay" class="text-xs font-bold text-emerald-950"></p>
+                    </div>
+                    <button type="button" onclick="logoutGoogleAccount()" class="px-3 py-1.5 bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold rounded-lg text-xs transition">
+                        लॉगआउट
+                    </button>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button type="button" onclick="closeGoogleAuthModal()" class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 rounded-xl">बंद करें</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Date-to-Date Statement & WhatsApp Parchi Modal -->
+    <div id="statementModal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 hidden flex items-center justify-center p-2 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+            <!-- Modal Header -->
+            <div class="bg-gradient-to-r from-emerald-800 to-teal-700 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="receipt" class="w-5 h-5 text-amber-300"></i>
+                    <h3 class="font-bold text-base">तारीख से तारीख हिसाब पर्ची (Statement)</h3>
+                </div>
+                <button onclick="closeStatementModal()" class="p-1 hover:bg-white/20 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Filter Controls -->
+            <div class="p-4 bg-gray-50 border-b border-gray-200 space-y-3 shrink-0">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">खोजें (डेयरी / चक्की / ट्रैक्टर विवरण)</label>
+                        <input type="text" id="stmtPerson" oninput="generateStatementPreview()" placeholder="पूरा व्यक्तिगत हिसाब (या कोई शब्द लिखें)"
+                            class="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">कौन-सा हिसाब चाहिए?</label>
+                        <select id="stmtCategory" onchange="generateStatementPreview()" class="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs sm:text-sm font-semibold text-gray-800 focus:ring-2 focus:ring-emerald-500 outline-none">
+                            <!-- Populated dynamically with all default & custom templates -->
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-end">
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-600 mb-1">किस तारीख से (From)</label>
+                        <input type="date" id="stmtFromDate" onchange="generateStatementPreview()"
+                            class="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-gray-600 mb-1">किस तारीख तक (To)</label>
+                        <input type="date" id="stmtToDate" onchange="generateStatementPreview()"
+                            class="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div class="col-span-2 sm:col-span-1 flex gap-1.5">
+                        <button type="button" onclick="setStmtQuickRange('month')" class="flex-1 py-1.5 px-2 bg-emerald-100 text-emerald-800 hover:bg-emerald-200 rounded-lg text-[11px] font-bold transition">इस महीने</button>
+                        <button type="button" onclick="setStmtQuickRange('all')" class="flex-1 py-1.5 px-2 bg-gray-200 text-gray-700 hover:bg-gray-300 rounded-lg text-[11px] font-bold transition">पूरा अब तक</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Printable Receipt Preview -->
+            <div class="p-4 overflow-y-auto flex-1 bg-stone-100">
+                <div id="printableReceiptArea" class="bg-white border-2 border-dashed border-gray-300 rounded-xl p-4 sm:p-5 shadow-xs space-y-4 text-gray-800">
+                    <!-- Dynamic Receipt HTML injected here -->
+                </div>
+            </div>
+
+            <!-- Action Buttons (WhatsApp, Copy, Print) -->
+            <div class="p-3.5 bg-white border-t border-gray-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <button type="button" onclick="copyStatementText()" class="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-800 flex items-center gap-1.5 transition">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>कॉपी</span>
+                </button>
+
+                <div class="flex items-center gap-1.5 sm:gap-2 flex-1 sm:flex-initial justify-end flex-wrap">
+                    <button type="button" onclick="downloadStatementPDFOnly()" class="px-3 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-xs flex items-center gap-1.5 transition active:scale-95">
+                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                        <span>PDF डाउनलोड</span>
+                    </button>
+                    <button type="button" onclick="window.print()" class="px-3 py-2 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1.5 transition">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        <span>प्रिंट</span>
+                    </button>
+                    <button type="button" onclick="sendStatementToWhatsApp()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-green-600 hover:bg-green-700 text-white shadow-md shadow-green-600/20 flex items-center gap-1.5 transition active:scale-95">
+                        <i data-lucide="share-2" class="w-4 h-4"></i>
+                        <span>WhatsApp</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cloudflare Worker Configuration Modal -->
+    <div id="cloudflareModal" class="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+            <div class="bg-gradient-to-r from-orange-600 to-amber-600 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="cloud" class="w-5 h-5"></i>
+                    <h3 class="font-bold text-base">Cloudflare Sync सेटिंग्स (D1 / KV)</h3>
+                </div>
+                <button onclick="closeCloudflareModal()" class="p-1 hover:bg-white/20 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 text-sm max-h-[80vh] overflow-y-auto">
+                <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 text-xs text-orange-900 space-y-1">
+                    <p class="font-bold">यह कैसे काम करता है?</p>
+                    <p>1. ऑफलाइन रहने पर डेटा फोन के <b>IndexedDB</b> में सेव होता है।</p>
+                    <p>2. इंटरनेट आते ही यह टूल अपने आप नया डेटा <b>Firebase Realtime DB</b> और <b>Cloudflare</b> पर सुरक्षित सिंक करता है।</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Cloudflare Worker Endpoint URL</label>
+                    <input type="url" id="cfWorkerUrl" placeholder="https://gramin-khata.yourname.workers.dev/api/sync"
+                        class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-orange-500 outline-none">
+                    <p class="text-[11px] text-gray-500 mt-1">वास्तविक Cloudflare Worker URL दर्ज करने पर अतिरिक्त बैकअप सिंक भी चलेगा।</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">खाता कोड / Sync Secret Key</label>
+                    <input type="text" id="cfSyncKey" value="gaon-khata-2025"
+                        class="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-orange-500 outline-none">
+                </div>
+
+                <!-- Real Live Sync Trigger -->
+                <div class="border-t border-gray-200 pt-3">
+                    <button type="button" onclick="triggerManualSync()" class="w-full py-2.5 px-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                        <span>अभी लाइव Cloud Sync जांचें</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-gray-50 px-5 py-3 flex justify-end gap-2 border-t border-gray-200">
+                <button onclick="closeCloudflareModal()" class="px-4 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-200 rounded-xl">बंद करें</button>
+                <button onclick="saveCloudflareSettings()" class="px-5 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl text-xs transition">
+                    सेटिंग्स सेव करें और Sync करें
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Warning Modal -->
+    <div id="deleteWarningModal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl modal-animate">
+            <div class="bg-rose-600 text-white px-5 py-3.5 flex items-center gap-2">
+                <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-200"></i>
+                <h3 class="font-bold text-base">डेटा डिलीट चेतावनी (Delete Warning)</h3>
+            </div>
+            <div class="p-5 space-y-3 text-sm">
+                <p class="text-gray-700 font-medium">क्या आप वाकई यह हिसाब हमेशा के लिए हटाना चाहते हैं? यह फोन और क्लाउड दोनों से हट जाएगा।</p>
+                <div id="deleteRecordPreview" class="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-950 space-y-1"></div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeDeleteWarningModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-700">रद्द करें</button>
+                    <button type="button" onclick="confirmDeleteRecord()" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-md">हाँ, डिलीट करें</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flexible Template Builder Modal -->
+    <div id="templateBuilderModal" class="fixed inset-0 bg-black/65 backdrop-blur-xs z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-xl w-full overflow-hidden shadow-2xl flex flex-col max-h-[92vh] modal-animate">
+            <div class="bg-gradient-to-r from-indigo-900 via-purple-900 to-slate-900 text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="layout-template" class="w-5 h-5 text-amber-300"></i>
+                    <h3 class="font-bold text-base">फ्लेक्सिबल टेम्पलेट स्टूडियो (Custom Templates)</h3>
+                </div>
+                <button onclick="closeTemplateBuilderModal()" class="p-1 hover:bg-white/20 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 text-sm overflow-y-auto">
+                <!-- Quick Preset Templates -->
+                <div class="bg-indigo-50/80 border border-indigo-200 rounded-xl p-3.5 space-y-2">
+                    <p class="text-xs font-bold text-indigo-950">⚡ एक क्लिक में रेडीमेड टेम्पलेट जोड़ें:</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" onclick="addPresetTemplate('khad_beej')" class="px-2.5 py-1.5 bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 rounded-lg text-xs font-bold transition">+ खाद / बीज / दवाई</button>
+                        <button type="button" onclick="addPresetTemplate('majduri')" class="px-2.5 py-1.5 bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 rounded-lg text-xs font-bold transition">+ खेत मजदूरी / लेबर</button>
+                        <button type="button" onclick="addPresetTemplate('kirana')" class="px-2.5 py-1.5 bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 rounded-lg text-xs font-bold transition">+ राशन / किराना</button>
+                        <button type="button" onclick="addPresetTemplate('pashu_chara')" class="px-2.5 py-1.5 bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 rounded-lg text-xs font-bold transition">+ पशु चारा / खली</button>
+                    </div>
+                </div>
+
+                <!-- Create Custom Template Form -->
+                <form onsubmit="handleCreateCustomTemplate(event)" class="border border-gray-200 rounded-xl p-4 space-y-3 bg-gray-50/60">
+                    <p class="text-xs font-bold text-gray-800">🛠️ अपना नया हिसाब टेम्पलेट बनाएं:</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1">श्रेणी का नाम *</label>
+                            <input type="text" id="tplNameInput" required placeholder="जैसे: दवाई खर्च / किराया"
+                                class="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1">आइकन चुनें</label>
+                            <select id="tplIconInput" class="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs outline-none">
+                                <option value="package">📦 सामान / पैकेट</option>
+                                <option value="users">👷 मजदूरी / लेबर</option>
+                                <option value="shopping-bag">🛍️ किराना / बाज़ार</option>
+                                <option value="truck">🚛 माल ढुलाई / किराया</option>
+                                <option value="wrench">🔧 मरम्मत / मशीन</option>
+                                <option value="leaf">🌿 खाद / बीज</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1">विकल्प सूची (कॉमा से अलग)</label>
+                            <input type="text" id="tplOptionsInput" placeholder="यूरिया, डीएपी, बीज"
+                                class="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1">मात्रा की इकाई</label>
+                            <input type="text" id="tplQtyLabelInput" value="मात्रा / संख्या"
+                                class="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1">रेट का नाम</label>
+                            <input type="text" id="tplRateLabelInput" value="रेट (₹)"
+                                class="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-xs outline-none">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                        <span>नया टेम्पलेट सेव करें</span>
+                    </button>
+                </form>
+
+                <!-- Active Templates List -->
+                <div class="space-y-2">
+                    <p class="text-xs font-bold text-gray-700">सक्रिय टेम्पलेट सूची:</p>
+                    <div id="activeTemplatesList" class="space-y-1.5"></div>
+                </div>
+            </div>
+
+            <div class="bg-gray-50 px-5 py-3 flex justify-end border-t border-gray-200 shrink-0">
+                <button onclick="closeTemplateBuilderModal()" class="px-4 py-2 text-xs font-bold text-gray-700 hover:bg-gray-200 rounded-xl">बंद करें</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Single-Day Data Preview Modal (Triggered on clicking any day/card) -->
+    <div id="dayPreviewModal" class="fixed inset-0 bg-sky-950/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white/95 backdrop-blur-md rounded-3xl max-w-xl w-full overflow-hidden shadow-2xl border border-cyan-200 flex flex-col max-h-[90vh] modal-animate">
+            <div class="bg-gradient-to-r from-sky-900 via-cyan-800 to-teal-800 text-white px-5 py-4 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="calendar-days" class="w-5 h-5 text-cyan-300"></i>
+                    <div>
+                        <h3 id="dayPreviewTitle" class="font-bold text-base">तारीख का पूरा हिसाब प्रीव्यू</h3>
+                        <p class="text-[11px] text-cyan-200">ANURAJ • दैनिक खाता विवरण</p>
+                    </div>
+                </div>
+                <button onclick="closeDayPreviewModal()" class="p-1.5 hover:bg-white/20 rounded-xl">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="dayPreviewBody" class="p-4 sm:p-5 overflow-y-auto space-y-3 flex-1 bg-gradient-to-b from-sky-50/70 to-white">
+                <!-- Day entries injected dynamically -->
+            </div>
+
+            <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 flex items-center justify-between gap-2 shrink-0">
+                <button type="button" id="dayPreviewStmtBtn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-400 hover:bg-amber-300 text-emerald-950 flex items-center gap-1.5 transition">
+                    <i data-lucide="receipt" class="w-4 h-4"></i>
+                    <span>इस दिन की पर्ची / WhatsApp</span>
+                </button>
+                <button type="button" onclick="closeDayPreviewModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-gray-200 hover:bg-gray-300 text-gray-800">बंद करें</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Date-to-Date Delete with Automatic PDF Backup Modal -->
+    <div id="dateRangeDeleteModal" class="fixed inset-0 bg-sky-950/65 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-rose-200 modal-animate">
+            <div class="bg-gradient-to-r from-rose-700 via-rose-600 to-amber-700 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="file-down" class="w-5 h-5 text-amber-200"></i>
+                    <div>
+                        <h3 class="font-bold text-base">तारीख से तारीख डिलीट (ऑटो PDF बैकअप)</h3>
+                        <p class="text-[11px] text-rose-100">डिलीट होने से पहले पूरा डेटा अपने आप PDF में डाउनलोड होगा</p>
+                    </div>
+                </div>
+                <button onclick="closeDateRangeDeleteModal()" class="p-1 hover:bg-white/20 rounded-xl">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 text-sm">
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-950 flex items-start gap-2">
+                    <i data-lucide="shield-alert" class="w-4 h-4 text-amber-700 shrink-0 mt-0.5"></i>
+                    <span>सुरक्षा गारंटी: चुनी गई तारीखों का डेटा हटने से ठीक पहले <b>ANURAJ Watermark</b> के साथ एक <b>रंगीन PDF फ़ाइल</b> आपके फ़ोन में स्वतः सेव हो जाएगी।</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">किस तारीख से (From) *</label>
+                        <input type="date" id="delFromDate" onchange="updateDateDeletePreviewCount()"
+                            class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-rose-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">किस तारीख तक (To) *</label>
+                        <input type="date" id="delToDate" onchange="updateDateDeletePreviewCount()"
+                            class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-rose-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">कौन-सी श्रेणी?</label>
+                    <select id="delCategoryFilter" onchange="updateDateDeletePreviewCount()"
+                        class="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-xl text-xs font-bold text-gray-800 outline-none">
+                        <option value="all">सभी श्रेणियां (डेयरी, चक्की, पानी, जुताई आदि)</option>
+                    </select>
+                </div>
+
+                <!-- Live Count & Amount Summary Box -->
+                <div id="dateDeleteSummaryBox" class="bg-sky-50 border border-sky-200 rounded-2xl p-3 text-xs text-sky-950 font-medium">
+                    कृपया शुरुआत (From) और अंतिम (To) दोनों तारीख चुनें।
+                </div>
+
+                <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button type="button" onclick="closeDateRangeDeleteModal()" class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-700">रद्द करें</button>
+                    <button type="button" onclick="downloadDateRangePDFOnly()" class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white shadow-md flex items-center gap-1.5 transition active:scale-95">
+                        <i data-lucide="file-down" class="w-4 h-4"></i>
+                        <span>सिर्फ PDF डाउनलोड करें</span>
+                    </button>
+                    <button type="button" onclick="executeDateRangeDeleteWithAutoPDF()" class="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-md flex items-center gap-1.5 transition active:scale-95">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span>PDF + डिलीट करें</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase Realtime Database SDK Connection (anuraj-eye) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
+        import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getDatabase, ref, update, get } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDaZrMPBnQJTYVUAiKHP85lyFoFTIEo3fI",
+            authDomain: "anuraj-eye.firebaseapp.com",
+            databaseURL: "https://anuraj-eye-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "anuraj-eye",
+            storageBucket: "anuraj-eye.firebasestorage.app",
+            messagingSenderId: "166322503294",
+            appId: "1:166322503294:web:510549ad78c7863f77622f",
+            measurementId: "G-TZEF1831DG"
+        };
+
+        const fbApp = initializeApp(firebaseConfig);
+        try { getAnalytics(fbApp); } catch (e) {}
+        const fbAuth = getAuth(fbApp);
+        const rtdb = getDatabase(fbApp);
+        const googleProvider = new GoogleAuthProvider();
+        googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+        // Safe Realtime Database key sanitizer
+        function safeRtdbKey(id) {
+            return String(id).replace(/[.#$\[\]\/]/g, '_');
+        }
+
+        window.firebaseBridge = {
+            isReady: true,
+            async signInWithGoogle() {
+                const result = await signInWithPopup(fbAuth, googleProvider);
+                const user = result.user;
+                const idToken = await user.getIdToken();
+                return {
+                    uid: user.uid,
+                    email: (user.email || '').toLowerCase(),
+                    name: user.displayName || (user.email ? user.email.split('@')[0] : 'User'),
+                    accessToken: idToken,
+                    loggedInAt: Date.now()
+                };
+            },
+            async signOutGoogle() {
+                await signOut(fbAuth);
+            },
+            async syncRecords(uid, localRecords, deletedIds) {
+                if (!uid) return [];
+                // Strictly isolated under artifacts/gramin-khata/users/{uid}/records
+                // Your existing app in artifacts/anuraj-eye-app remains 100% untouched & secure
+                const userRecordsPath = `artifacts/gramin-khata/users/${uid}/records`;
+                const updates = {};
+                let hasChanges = false;
+
+                for (const delId of deletedIds) {
+                    updates[`${userRecordsPath}/${safeRtdbKey(delId)}`] = null;
+                    hasChanges = true;
+                }
+
+                for (const rec of localRecords) {
+                    if (deletedIds.includes(rec.id)) continue;
+                    if (!rec.synced) {
+                        updates[`${userRecordsPath}/${safeRtdbKey(rec.id)}`] = {
+                            ...rec,
+                            synced: true
+                        };
+                        hasChanges = true;
+                    }
+                }
+
+                if (hasChanges) {
+                    await update(ref(rtdb), updates);
+                }
+
+                const snap = await get(ref(rtdb, userRecordsPath));
+                const cloudList = [];
+                if (snap.exists()) {
+                    const val = snap.val() || {};
+                    Object.values(val).forEach((item) => {
+                        if (item && item.id) cloudList.push(item);
+                    });
+                }
+                return cloudList;
+            }
+        };
+
+        onAuthStateChanged(fbAuth, async (user) => {
+            if (user && user.email) {
+                const idToken = await user.getIdToken();
+                window.currentUser = {
+                    uid: user.uid,
+                    email: user.email.toLowerCase(),
+                    name: user.displayName || user.email.split('@')[0],
+                    accessToken: idToken,
+                    loggedInAt: Date.now()
+                };
+                localStorage.setItem('gramin_google_user', JSON.stringify(window.currentUser));
+                if (typeof window.onFirebaseUserSynced === 'function') {
+                    window.onFirebaseUserSynced();
+                }
+            }
+        });
+    </script>
+
+    <script>
+        // ==========================================
+        // 1. STATE & CATEGORY CONFIGURATION
+        // ==========================================
+        let currentTab = 'dairy';
+        let db = null;
+        let allRecords = [];
+        let isSimulatedOffline = false;
+        let isSyncing = false;
+        let latestWhatsAppText = '';
+        let currentUser = null;
+        let pendingDeleteId = null;
+
+        // Exact decimal helper to avoid floating-point errors (e.g., 1.23 * 65.49)
+        function roundExact(num) {
+            return Math.round((Number(num) + Number.EPSILON) * 100) / 100;
+        }
+
+        function formatNum(num) {
+            const val = roundExact(num || 0);
+            return val.toLocaleString('en-IN', { minimumFractionDigits: val % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 });
+        }
+
+        function escapeHTML(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        const DEFAULT_CATEGORIES = {
+            dairy: {
+                key: 'dairy',
+                name: 'डेयरी हिसाब',
+                title: 'नया डेयरी हिसाब जोड़ें',
+                icon: 'milk',
+                isDefault: true,
+                fields: [
+                    { id: 'shift', label: 'समय / शिफ्ट', type: 'select', options: ['सुबह', 'शाम'] },
+                    { id: 'milkType', label: 'दूध का प्रकार', type: 'select', options: ['भैंस', 'गाय', 'मिक्स'] },
+                    { id: 'qty', label: 'दूध मात्रा (लीटर)', type: 'number', step: 'any', placeholder: '0.00', calc: true },
+                    { id: 'rate', label: 'रेट प्रति लीटर (₹)', type: 'number', step: 'any', default: '65', calc: true }
+                ],
+                formatSummary: (d) => `${d.shift || ''} • ${d.milkType || ''} दूध • ${d.qty || 0} लीटर × ₹${d.rate || 0}`
+            },
+            chakki: {
+                key: 'chakki',
+                name: 'आटा चक्की',
+                title: 'नया आटा चक्की हिसाब जोड़ें',
+                icon: 'wheat',
+                isDefault: true,
+                fields: [
+                    { id: 'grainType', label: 'अनाज / पिसाई प्रकार', type: 'select', options: ['गेहूँ पिसाई', 'मक्का / बाजरा', 'मसाला / हल्दी', 'सरसों पेराई'] },
+                    { id: 'qty', label: 'वजन (किलो)', type: 'number', step: 'any', placeholder: '0.00', calc: true },
+                    { id: 'rate', label: 'पिसाई रेट (₹/किलो)', type: 'number', step: 'any', default: '3', calc: true },
+                    { id: 'cutKg', label: 'कटौती / कड़दा (किलो)', type: 'number', step: 'any', default: '0', placeholder: '0' }
+                ],
+                formatSummary: (d) => `${d.grainType || 'पिसाई'} • ${d.qty || 0} किलो × ₹${d.rate || 0}${Number(d.cutKg) > 0 ? ` (कटौती ${d.cutKg} किलो)` : ''}`
+            },
+            pani: {
+                key: 'pani',
+                name: 'खेत पानी (सिंचाई)',
+                title: 'नया खेत पानी (सिंचाई) हिसाब जोड़ें',
+                icon: 'droplets',
+                isDefault: true,
+                fields: [
+                    { id: 'sourceType', label: 'साधन', type: 'select', options: ['ट्यूबवेल (बिजली)', 'डीजल इंजन', 'सोलर पंप'] },
+                    { id: 'qty', label: 'समय (घंटे)', type: 'number', step: 'any', placeholder: '0.00', calc: true },
+                    { id: 'rate', label: 'रेट प्रति घंटा (₹)', type: 'number', step: 'any', default: '150', calc: true },
+                    { id: 'cropName', label: 'फसल का नाम', type: 'text', placeholder: 'गेहूँ, धान, गन्ना...' }
+                ],
+                formatSummary: (d) => `${d.sourceType || 'सिंचाई'} • ${d.qty || 0} घंटे × ₹${d.rate || 0}${d.cropName ? ` (${d.cropName})` : ''}`
+            },
+            jutai: {
+                key: 'jutai',
+                name: 'खेत जुताई',
+                title: 'नया खेत जुताई हिसाब जोड़ें',
+                icon: 'tractor',
+                isDefault: true,
+                fields: [
+                    { id: 'implement', label: 'कृषि यंत्र', type: 'select', options: ['रोटावेटर', 'कल्टीवेटर', 'हैरो (तवा)', 'लेजर लेवलर', 'बुवाई मशीन'] },
+                    { id: 'unit', label: 'माप इकाई', type: 'select', options: ['बीघा', 'एकड़', 'घंटे'] },
+                    { id: 'qty', label: 'कुल बीघा / घंटे', type: 'number', step: 'any', placeholder: '0.00', calc: true },
+                    { id: 'rate', label: 'रेट (₹)', type: 'number', step: 'any', default: '600', calc: true }
+                ],
+                formatSummary: (d) => `${d.implement || 'जुताई'} • ${d.qty || 0} ${d.unit || ''} × ₹${d.rate || 0}`
+            }
+        };
+
+        let CATEGORIES = { ...DEFAULT_CATEGORIES };
+
+        function buildCategoryFormatter(catObj) {
+            if (catObj.formatSummary) return catObj.formatSummary;
+            return (d) => {
+                const itemPart = d.itemType ? `${d.itemType} • ` : '';
+                const extraPart = d.extraNote ? ` (${d.extraNote})` : '';
+                return `${itemPart}${d.qty || 0} × ₹${d.rate || 0}${extraPart}`;
+            };
+        }
+
+        function loadCustomTemplates() {
+            CATEGORIES = { ...DEFAULT_CATEGORIES };
+            const saved = JSON.parse(localStorage.getItem('gramin_custom_templates') || '[]');
+            saved.forEach(tpl => {
+                CATEGORIES[tpl.key] = {
+                    ...tpl,
+                    isDefault: false,
+                    formatSummary: buildCategoryFormatter(tpl)
+                };
+            });
+            renderCategoryNavigation();
+            populateStatementCategoryOptions();
+        }
+
+        function renderCategoryNavigation() {
+            const nav = document.getElementById('categoryTabsNav');
+            if (!nav) return;
+            const keys = Object.keys(CATEGORIES);
+            if (!CATEGORIES[currentTab]) currentTab = keys[0];
+
+            nav.innerHTML = keys.map(key => {
+                const c = CATEGORIES[key];
+                const active = key === currentTab;
+                return `
+                    <button onclick="switchTab('${key}')" id="tab-${key}"
+                        class="${active ? 'tab-active' : 'text-gray-600 hover:bg-gray-100'} shrink-0 flex-1 py-2.5 px-3.5 rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition duration-200">
+                        <i data-lucide="${c.icon || 'folder'}" class="w-4 h-4"></i>
+                        <span>${escapeHTML(c.name)}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function populateStatementCategoryOptions() {
+            const sel = document.getElementById('stmtCategory');
+            if (!sel) return;
+            const currentVal = sel.value || 'all_separate';
+            const opts = Object.keys(CATEGORIES).map(k => `<option value="${k}">सिर्फ ${escapeHTML(CATEGORIES[k].name)}</option>`).join('');
+            sel.innerHTML = `<option value="all_separate">सभी प्रकार का हिसाब (अलग-अलग खंड में)</option>${opts}`;
+            sel.value = currentVal;
+        }
+
+        function openTemplateBuilderModal() {
+            renderActiveTemplatesList();
+            document.getElementById('templateBuilderModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeTemplateBuilderModal() {
+            document.getElementById('templateBuilderModal').classList.add('hidden');
+        }
+
+        function renderActiveTemplatesList() {
+            const list = document.getElementById('activeTemplatesList');
+            if (!list) return;
+            list.innerHTML = Object.keys(CATEGORIES).map(key => {
+                const c = CATEGORIES[key];
+                return `
+                    <div class="flex items-center justify-between px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs">
+                        <div class="flex items-center gap-2 font-bold text-gray-800">
+                            <i data-lucide="${c.icon || 'folder'}" class="w-4 h-4 text-indigo-600"></i>
+                            <span>${escapeHTML(c.name)}</span>
+                            ${c.isDefault ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-500 font-normal">डिफ़ॉल्ट</span>' : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold">कस्टम</span>'}
+                        </div>
+                        ${!c.isDefault ? `<button type="button" onclick="deleteCustomTemplate('${key}')" class="text-rose-600 hover:bg-rose-50 p-1 rounded-lg font-bold">हटाएं</button>` : ''}
+                    </div>
+                `;
+            }).join('');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function saveCustomTemplateObject(tplObj) {
+            const saved = JSON.parse(localStorage.getItem('gramin_custom_templates') || '[]');
+            saved.push(tplObj);
+            localStorage.setItem('gramin_custom_templates', JSON.stringify(saved));
+            loadCustomTemplates();
+            renderActiveTemplatesList();
+            switchTab(tplObj.key);
+            showToast(`✨ नया टेम्पलेट "${tplObj.name}" जुड़ गया!`);
+        }
+
+        function handleCreateCustomTemplate(e) {
+            e.preventDefault();
+            const name = document.getElementById('tplNameInput').value.trim();
+            if (!name) return;
+            const icon = document.getElementById('tplIconInput').value || 'package';
+            const rawOpts = document.getElementById('tplOptionsInput').value.split(',').map(s => s.trim()).filter(Boolean);
+            const qtyLabel = document.getElementById('tplQtyLabelInput').value.trim() || 'मात्रा / संख्या';
+            const rateLabel = document.getElementById('tplRateLabelInput').value.trim() || 'रेट (₹)';
+            const key = 'custom_' + Date.now();
+
+            const fields = [];
+            if (rawOpts.length > 0) {
+                fields.push({ id: 'itemType', label: 'प्रकार / मद', type: 'select', options: rawOpts });
+            } else {
+                fields.push({ id: 'itemType', label: 'मद / विवरण', type: 'text', placeholder: 'नाम लिखें' });
+            }
+            fields.push({ id: 'qty', label: qtyLabel, type: 'number', step: 'any', placeholder: '0.00', calc: true });
+            fields.push({ id: 'rate', label: rateLabel, type: 'number', step: 'any', placeholder: '0.00', calc: true });
+            fields.push({ id: 'extraNote', label: 'अतिरिक्त जानकारी', type: 'text', placeholder: 'वैकल्पिक' });
+
+            saveCustomTemplateObject({
+                key,
+                name,
+                title: `नया ${name} हिसाब जोड़ें`,
+                icon,
+                fields
+            });
+            e.target.reset();
+        }
+
+        function addPresetTemplate(presetType) {
+            const presets = {
+                khad_beej: {
+                    key: 'custom_khad_' + Date.now(),
+                    name: 'खाद / बीज',
+                    title: 'नया खाद / बीज / दवाई हिसाब जोड़ें',
+                    icon: 'leaf',
+                    fields: [
+                        { id: 'itemType', label: 'सामग्री', type: 'select', options: ['यूरिया खाद', 'डीएपी (DAP)', 'बीज', 'कीटनाशक दवाई'] },
+                        { id: 'qty', label: 'बोरी / पैकेट संख्या', type: 'number', step: 'any', placeholder: '0', calc: true },
+                        { id: 'rate', label: 'रेट प्रति बोरी (₹)', type: 'number', step: 'any', placeholder: '0.00', calc: true },
+                        { id: 'extraNote', label: 'फसल / दुकान', type: 'text', placeholder: 'वैकल्पिक' }
+                    ]
+                },
+                majduri: {
+                    key: 'custom_majduri_' + Date.now(),
+                    name: 'खेत मजदूरी',
+                    title: 'नया खेत मजदूरी / लेबर हिसाब जोड़ें',
+                    icon: 'users',
+                    fields: [
+                        { id: 'itemType', label: 'कार्य प्रकार', type: 'select', options: ['कटाई / निराई', 'रोपाई / बुवाई', 'लोडिंग / ढुलाई', 'अन्य मजदूरी'] },
+                        { id: 'qty', label: 'मजदूर / दिन संख्या', type: 'number', step: 'any', placeholder: '1', calc: true },
+                        { id: 'rate', label: 'मजदूरी रेट (₹)', type: 'number', step: 'any', default: '400', calc: true },
+                        { id: 'extraNote', label: 'मजदूर का नाम', type: 'text', placeholder: 'वैकल्पिक' }
+                    ]
+                },
+                kirana: {
+                    key: 'custom_kirana_' + Date.now(),
+                    name: 'राशन / किराना',
+                    title: 'नया राशन / किराना हिसाब जोड़ें',
+                    icon: 'shopping-bag',
+                    fields: [
+                        { id: 'itemType', label: 'सामान', type: 'text', placeholder: 'चीनी, तेल, चायपत्ती...' },
+                        { id: 'qty', label: 'वजन / पैकेट', type: 'number', step: 'any', placeholder: '1', calc: true },
+                        { id: 'rate', label: 'रेट (₹)', type: 'number', step: 'any', placeholder: '0.00', calc: true },
+                        { id: 'extraNote', label: 'दुकान नाम', type: 'text', placeholder: 'वैकल्पिक' }
+                    ]
+                },
+                pashu_chara: {
+                    key: 'custom_chara_' + Date.now(),
+                    name: 'पशु चारा / खली',
+                    title: 'नया पशु चारा / खली / चोकर हिसाब जोड़ें',
+                    icon: 'package',
+                    fields: [
+                        { id: 'itemType', label: 'चारा प्रकार', type: 'select', options: ['सरसों खली', 'चोकर / दाना', 'भूसा ट्रॉली', 'हरा चारा'] },
+                        { id: 'qty', label: 'क्विंटल / बोरी', type: 'number', step: 'any', placeholder: '1', calc: true },
+                        { id: 'rate', label: 'रेट (₹)', type: 'number', step: 'any', placeholder: '0.00', calc: true },
+                        { id: 'extraNote', label: 'विवरण', type: 'text', placeholder: 'वैकल्पिक' }
+                    ]
+                }
+            };
+            if (presets[presetType]) saveCustomTemplateObject(presets[presetType]);
+        }
+
+        function deleteCustomTemplate(key) {
+            const saved = JSON.parse(localStorage.getItem('gramin_custom_templates') || '[]').filter(t => t.key !== key);
+            localStorage.setItem('gramin_custom_templates', JSON.stringify(saved));
+            if (currentTab === key) currentTab = 'dairy';
+            loadCustomTemplates();
+            renderActiveTemplatesList();
+            switchTab(currentTab);
+            showToast('🗑️ कस्टम टेम्पलेट हटा दिया गया');
+        }
+
+        // ==========================================
+        // 1B. GOOGLE ACCOUNT SESSION MANAGEMENT
+        // ==========================================
+        function loadSavedGoogleUser() {
+            const raw = localStorage.getItem('gramin_google_user');
+            if (raw) {
+                try {
+                    currentUser = JSON.parse(raw);
+                } catch (e) {
+                    currentUser = null;
+                }
+            }
+            updateGoogleAuthUI();
+        }
+
+        function getActiveUserId() {
+            return currentUser && currentUser.email ? currentUser.email.toLowerCase().trim() : 'guest_local_account';
+        }
+
+        function getDefaultAccountDisplayName() {
+            if (!currentUser) return '';
+            return currentUser.name && currentUser.name.trim()
+                ? currentUser.name.trim()
+                : currentUser.email.split('@')[0];
+        }
+
+        function updateGoogleAuthUI() {
+            const btnText = document.getElementById('googleAuthBtnText');
+            const profileBox = document.getElementById('loggedInProfileBox');
+            const activeDisplay = document.getElementById('activeGoogleUserDisplay');
+            const formOwnerLabel = document.getElementById('formAccountOwnerLabel');
+
+            if (currentUser && currentUser.email) {
+                const displayName = getDefaultAccountDisplayName();
+                btnText.textContent = displayName;
+                if (formOwnerLabel) {
+                    formOwnerLabel.textContent = `${displayName} (${currentUser.email})`;
+                }
+                if (profileBox && activeDisplay) {
+                    profileBox.classList.remove('hidden');
+                    activeDisplay.textContent = `${displayName} (${currentUser.email})`;
+                }
+            } else {
+                btnText.textContent = 'Google Sign-In';
+                if (formOwnerLabel) {
+                    formOwnerLabel.textContent = 'मेरा व्यक्तिगत खाता (बिना लॉगिन)';
+                }
+                if (profileBox) profileBox.classList.add('hidden');
+            }
+        }
+
+        function fillLoggedInName() {
+            if (!currentUser) {
+                openGoogleAuthModal();
+                showToast('ℹ️ पहले अपनी Google ID से लॉगिन करें');
+                return;
+            }
+            const personEl = document.getElementById('personName');
+            if (personEl) personEl.value = getDefaultAccountDisplayName();
+        }
+
+        function openGoogleAuthModal() {
+            updateGoogleAuthUI();
+            document.getElementById('googleAuthModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeGoogleAuthModal() {
+            document.getElementById('googleAuthModal').classList.add('hidden');
+        }
+
+        window.onFirebaseUserSynced = async function() {
+            if (window.currentUser) currentUser = window.currentUser;
+            if (!db) return;
+            allRecords = await getUserRecordsFromLocalDB();
+            updateGoogleAuthUI();
+            updateNetworkUI();
+            renderRecords();
+            if (isAppOnline()) syncWithCloudflare(true);
+        };
+
+        async function initiateDeviceGoogleSignIn() {
+            if (!isAppOnline()) {
+                showToast('📴 Google Sign-In सत्यापन के लिए इंटरनेट चालू होना आवश्यक है।');
+                return;
+            }
+
+            if (!window.firebaseBridge || !window.firebaseBridge.isReady) {
+                showToast('⏳ Firebase कनेक्ट हो रहा है, कृपया 2 सेकंड बाद दोबारा दबाएं।');
+                return;
+            }
+
+            try {
+                const profile = await window.firebaseBridge.signInWithGoogle();
+                if (!profile || !profile.email) {
+                    showToast('❌ Google खाता सत्यापित नहीं हो सका।');
+                    return;
+                }
+
+                currentUser = profile;
+                window.currentUser = profile;
+                localStorage.setItem('gramin_google_user', JSON.stringify(currentUser));
+
+                allRecords = await getUserRecordsFromLocalDB();
+                updateGoogleAuthUI();
+                updateNetworkUI();
+                renderRecords();
+                closeGoogleAuthModal();
+                showToast(`✅ सुरक्षित लॉगिन: ${currentUser.name} (${currentUser.email})`);
+                syncWithCloudflare(false);
+            } catch (err) {
+                console.error('Firebase Google Sign-In Error:', err);
+                if (err && err.code === 'auth/popup-closed-by-user') {
+                    showToast('ℹ️ Google Sign-In विंडो बंद कर दी गई।');
+                } else if (err && err.code === 'auth/unauthorized-domain') {
+                    showToast('⚠️ Firebase Console > Authentication > Settings > Authorized domains में इस वेबसाइट का डोमेन जोड़ें।');
+                } else {
+                    showToast(`⚠️ Google Sign-In त्रुटि: ${err.message || 'कृपया दोबारा प्रयास करें'}`);
+                }
+            }
+        }
+
+        async function logoutGoogleAccount() {
+            try {
+                if (window.firebaseBridge && window.firebaseBridge.isReady) {
+                    await window.firebaseBridge.signOutGoogle();
+                }
+            } catch (e) {}
+            currentUser = null;
+            window.currentUser = null;
+            localStorage.removeItem('gramin_google_user');
+            allRecords = await getUserRecordsFromLocalDB();
+            updateGoogleAuthUI();
+            updateNetworkUI();
+            renderRecords();
+            closeGoogleAuthModal();
+            showToast('👋 Google ID से लॉगआउट हो गया।');
+        }
+
+        // ==========================================
+        // 2. INDEXED-DB LOCAL OFFLINE STORAGE ENGINE
+        // ==========================================
+        function initIndexedDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open('GraminKhataOfflineDB', 2);
+                request.onupgradeneeded = (event) => {
+                    const database = event.target.result;
+                    if (!database.objectStoreNames.contains('records')) {
+                        database.createObjectStore('records', { keyPath: 'id' });
+                    }
+                    if (!database.objectStoreNames.contains('deleted_ids')) {
+                        database.createObjectStore('deleted_ids', { keyPath: 'id' });
+                    }
+                };
+                request.onsuccess = (event) => {
+                    db = event.target.result;
+                    resolve(db);
+                };
+                request.onerror = (event) => reject(event.target.error);
+            });
+        }
+
+        function saveRecordToLocalDB(record) {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(['records'], 'readwrite');
+                const store = tx.objectStore('records');
+                const req = store.put(record);
+                req.onsuccess = () => resolve(record);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function recordDeletionTombstone(id, ownerId) {
+            return new Promise((resolve) => {
+                if (!db.objectStoreNames.contains('deleted_ids')) return resolve();
+                const tx = db.transaction(['deleted_ids'], 'readwrite');
+                tx.objectStore('deleted_ids').put({ id, ownerId, deletedAt: Date.now() });
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => resolve();
+            });
+        }
+
+        function getDeletedTombstones(ownerId) {
+            return new Promise((resolve) => {
+                if (!db.objectStoreNames.contains('deleted_ids')) return resolve(new Set());
+                const tx = db.transaction(['deleted_ids'], 'readonly');
+                const req = tx.objectStore('deleted_ids').getAll();
+                req.onsuccess = () => {
+                    const set = new Set((req.result || []).filter(x => x.ownerId === ownerId).map(x => x.id));
+                    resolve(set);
+                };
+                req.onerror = () => resolve(new Set());
+            });
+        }
+
+        function deleteRecordFromLocalDB(id) {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(['records'], 'readwrite');
+                const store = tx.objectStore('records');
+                const req = store.delete(id);
+                req.onsuccess = () => resolve();
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        function getAllRawRecordsFromLocalDB() {
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(['records'], 'readonly');
+                const store = tx.objectStore('records');
+                const req = store.getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function getUserRecordsFromLocalDB() {
+            const ownerId = getActiveUserId();
+            const raw = await getAllRawRecordsFromLocalDB();
+            return raw.filter(r => (r.ownerId || 'guest_local_account') === ownerId);
+        }
+
+        // ==========================================
+        // 3. TWO-WAY LOSS-FREE MERGE SYNC ENGINE (REALTIME DB + CLOUDFLARE)
+        // ==========================================
+        function isAppOnline() {
+            return navigator.onLine && !isSimulatedOffline;
+        }
+
+        function getCloudflareConfig() {
+            return {
+                url: localStorage.getItem('cf_worker_url') || '',
+                syncKey: localStorage.getItem('cf_sync_key') || 'gaon-khata-2025'
+            };
+        }
+
+        async function syncWithCloudflare(silent = false) {
+            if (isSyncing) return;
+
+            if (!isAppOnline()) {
+                updateNetworkUI();
+                if (!silent) showToast('📴 आप अभी Offline हैं। इंटरनेट आते ही ऑटो-सिंक होगा।');
+                return;
+            }
+
+            isSyncing = true;
+            updateNetworkUI('syncing');
+
+            try {
+                const ownerId = getActiveUserId();
+                const userNamespace = `${getCloudflareConfig().syncKey}__${ownerId}`;
+                const localUserRecords = await getUserRecordsFromLocalDB();
+                const deletedSet = await getDeletedTombstones(ownerId);
+                const config = getCloudflareConfig();
+                let cloudRecords = [];
+
+                const hasFirebaseAuth = Boolean(window.firebaseBridge && window.firebaseBridge.isReady && currentUser && currentUser.uid);
+                const hasCloudflareUrl = Boolean(config.url);
+
+                if (!hasFirebaseAuth && !hasCloudflareUrl) {
+                    isSyncing = false;
+                    updateNetworkUI();
+                    if (!silent) showToast('⚠️ क्लाउड सिंक के लिए ऊपर Google Sign-In करें या CF API URL जोड़ें।');
+                    return;
+                }
+
+                // 1. Primary Live Cloud Sync via Connected Firebase Realtime Database (artifacts/gramin-khata/users/$uid)
+                if (hasFirebaseAuth) {
+                    const fbRecords = await window.firebaseBridge.syncRecords(
+                        currentUser.uid,
+                        localUserRecords,
+                        Array.from(deletedSet)
+                    );
+                    cloudRecords = cloudRecords.concat(fbRecords);
+                }
+
+                // 2. Optional Cloudflare Worker Sync if configured
+                if (hasCloudflareUrl && currentUser && currentUser.accessToken) {
+                    const response = await fetch(config.url, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${currentUser.accessToken}`
+                        },
+                        body: JSON.stringify({
+                            syncKey: userNamespace,
+                            ownerId: ownerId,
+                            deletedIds: Array.from(deletedSet),
+                            records: localUserRecords
+                        })
+                    });
+                    if (response.ok) {
+                        const data = await response.json();
+                        cloudRecords = cloudRecords.concat(data.records || []);
+                    }
+                }
+
+                // Merge cloud records back into IndexedDB without losing any local offline data
+                const localMap = new Map(localUserRecords.map(r => [r.id, r]));
+                let pulledNewCount = 0;
+
+                for (const cRec of cloudRecords) {
+                    if (deletedSet.has(cRec.id)) continue;
+                    const parsedDetails = typeof cRec.details === 'string' ? JSON.parse(cRec.details) : (cRec.details || {});
+                    const normalizedCloudRec = {
+                        ...cRec,
+                        ownerId,
+                        details: parsedDetails,
+                        synced: true
+                    };
+
+                    const lRec = localMap.get(cRec.id);
+                    if (!lRec) {
+                        await saveRecordToLocalDB(normalizedCloudRec);
+                        pulledNewCount++;
+                    } else if ((normalizedCloudRec.updatedAt || 0) > (lRec.updatedAt || 0)) {
+                        await saveRecordToLocalDB(normalizedCloudRec);
+                    } else if (!lRec.synced) {
+                        await saveRecordToLocalDB({ ...lRec, synced: true });
+                    }
+                }
+
+                // Mark newly uploaded local records as synced
+                for (const lRec of localUserRecords) {
+                    if (!lRec.synced && !deletedSet.has(lRec.id)) {
+                        await saveRecordToLocalDB({ ...lRec, synced: true });
+                    }
+                }
+
+                allRecords = await getUserRecordsFromLocalDB();
+                renderRecords();
+
+                const nowTime = new Date().toLocaleTimeString('hi-IN', { hour: '2-digit', minute: '2-digit' });
+                document.getElementById('statLastSync').textContent = `अंतिम सिंक: ${nowTime}`;
+
+                if (pulledNewCount > 0) {
+                    showToast(`☁️ सुरक्षित क्लाउड से ${pulledNewCount} पुराने रिकॉर्ड जुड़ गए!`);
+                } else if (!silent) {
+                    showToast('☁️ Realtime Database (anuraj-eye) से आपका सारा डेटा सिंक हो गया!');
+                }
+            } catch (err) {
+                console.error('Sync failed:', err);
+                if (!silent) showToast('⚠️ क्लाउड सिंक में देरी हुई, आपका डेटा फोन में सुरक्षित है।');
+            } finally {
+                isSyncing = false;
+                updateNetworkUI();
+            }
+        }
+
+        // ==========================================
+        // 4. UI RENDERING & FORM LOGIC
+        // ==========================================
+        function switchTab(tabKey) {
+            if (!CATEGORIES[tabKey]) tabKey = 'dairy';
+            currentTab = tabKey;
+            renderCategoryNavigation();
+
+            const cat = CATEGORIES[tabKey];
+            document.getElementById('formHeaderTitle').innerHTML = `
+                <i data-lucide="plus-circle" class="w-5 h-5 text-emerald-700"></i>
+                <span>${escapeHTML(cat.title)}</span>
+            `;
+            document.getElementById('listSectionTitle').textContent = `${cat.name} रजिस्टर`;
+            const heroBadge = document.getElementById('heroCategoryBadge');
+            if (heroBadge) heroBadge.textContent = `${cat.name} • लाइव मीटर`;
+
+            renderDynamicFields();
+            renderRecords();
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function renderDynamicFields() {
+            const container = document.getElementById('dynamicFieldsContainer');
+            const fields = CATEGORIES[currentTab].fields;
+
+            container.innerHTML = fields.map(f => {
+                if (f.type === 'select') {
+                    const firstOpt = f.options[0] || '';
+                    const chips = f.options.map((o, i) => `
+                        <button type="button" onclick="selectChipOption('${f.id}', '${escapeHTML(o)}', this)"
+                            class="chip-btn-${f.id} px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${i === 0 ? 'bg-emerald-700 text-white border-emerald-700 shadow-xs' : 'bg-white text-gray-700 border-gray-200 hover:bg-emerald-50'}">
+                            ${escapeHTML(o)}
+                        </button>
+                    `).join('');
+                    return `
+                        <div class="bg-gray-50/80 p-2.5 rounded-2xl border border-gray-200/80">
+                            <label class="block text-[11px] font-bold text-gray-600 mb-1.5">${f.label}</label>
+                            <input type="hidden" id="dyn_${f.id}" value="${escapeHTML(firstOpt)}">
+                            <div class="flex flex-wrap gap-1.5">${chips}</div>
+                        </div>
+                    `;
+                }
+                const isNum = f.type === 'number';
+                if (isNum) {
+                    const quickPresets = f.id === 'qty' ? [1, 2, 5, 10] : (f.id === 'rate' ? [50, 60, 150, 500] : []);
+                    const presetBtns = quickPresets.map(val => `
+                        <button type="button" onclick="setQuickNumValue('dyn_${f.id}', ${val})"
+                            class="px-2 py-0.5 rounded-md bg-white hover:bg-emerald-100 text-emerald-800 border border-gray-200 text-[10px] font-bold transition">+${val}</button>
+                    `).join('');
+                    return `
+                        <div class="bg-gray-50/80 p-2.5 rounded-2xl border border-gray-200/80">
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-bold text-gray-600">${f.label}</label>
+                                <div class="flex gap-1">${presetBtns}</div>
+                            </div>
+                            <input type="number" id="dyn_${f.id}" step="any" inputmode="decimal" value="${f.default || ''}"
+                                placeholder="${f.placeholder || '0.00'}"
+                                oninput="${f.calc ? 'autoCalculateTotal()' : ''}"
+                                class="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm font-bold text-gray-900 focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                    `;
+                }
+                return `
+                    <div class="bg-gray-50/80 p-2.5 rounded-2xl border border-gray-200/80">
+                        <label class="block text-[11px] font-bold text-gray-600 mb-1">${f.label}</label>
+                        <input type="${f.type}" id="dyn_${f.id}" value="${f.default || ''}"
+                            placeholder="${f.placeholder || ''}"
+                            class="w-full px-3 py-2 bg-white border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectChipOption(fieldId, val, btnEl) {
+            const hiddenInput = document.getElementById(`dyn_${fieldId}`);
+            if (hiddenInput) hiddenInput.value = val;
+            document.querySelectorAll(`.chip-btn-${fieldId}`).forEach(b => {
+                b.className = `chip-btn-${fieldId} px-2.5 py-1.5 rounded-xl text-xs font-bold border transition bg-white text-gray-700 border-gray-200 hover:bg-emerald-50`;
+            });
+            if (btnEl) {
+                btnEl.className = `chip-btn-${fieldId} px-2.5 py-1.5 rounded-xl text-xs font-bold border transition bg-emerald-700 text-white border-emerald-700 shadow-xs`;
+            }
+        }
+
+        function setQuickNumValue(inputId, addVal) {
+            const el = document.getElementById(inputId);
+            if (!el) return;
+            const cur = parseFloat(el.value) || 0;
+            el.value = roundExact(cur + addVal);
+            autoCalculateTotal();
+        }
+
+        function setQuickEntryDate(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            document.getElementById('entryDate').value = d.toISOString().split('T')[0];
+        }
+
+        function applyQuickPaid(mode) {
+            const tot = parseFloat(document.getElementById('totalAmount').value) || 0;
+            const paidEl = document.getElementById('paidAmount');
+            const paidDateEl = document.getElementById('paidDate');
+            if (!paidEl) return;
+            if (mode === 'full') {
+                paidEl.value = roundExact(tot);
+                if (paidDateEl && !paidDateEl.value) paidDateEl.value = document.getElementById('entryDate').value;
+            } else if (mode === 'half') {
+                paidEl.value = roundExact(tot / 2);
+                if (paidDateEl && !paidDateEl.value) paidDateEl.value = document.getElementById('entryDate').value;
+            } else {
+                paidEl.value = 0;
+                if (paidDateEl) paidDateEl.value = '';
+            }
+        }
+
+        function duplicateLastEntry() {
+            const last = allRecords
+                .filter(r => r.category === currentTab)
+                .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+            if (!last) {
+                showToast('ℹ️ इस श्रेणी में दोहराने के लिए कोई पिछली एंट्री नहीं है');
+                return;
+            }
+            const d = last.details || {};
+            Object.keys(d).forEach(k => {
+                const el = document.getElementById(`dyn_${k}`);
+                if (el) {
+                    el.value = d[k];
+                    const matchingBtn = Array.from(document.querySelectorAll(`.chip-btn-${k}`)).find(b => b.textContent.trim() === String(d[k]));
+                    if (matchingBtn) selectChipOption(k, d[k], matchingBtn);
+                }
+            });
+            if (last.note) document.getElementById('entryNote').value = last.note;
+            autoCalculateTotal();
+            showToast('⚡ पिछली एंट्री के भाव भर दिए गए!');
+        }
+
+        function setListFilter(mode) {
+            document.getElementById('filterSyncStatus').value = mode;
+            ['all', 'pending_due', 'paid_only'].forEach(m => {
+                const b = document.getElementById(`filterBtn-${m}`);
+                if (!b) return;
+                b.className = m === mode
+                    ? 'px-2.5 py-1 rounded-lg bg-emerald-700 text-white transition'
+                    : 'px-2.5 py-1 rounded-lg text-gray-600 hover:bg-gray-100 transition';
+            });
+            renderRecords();
+        }
+
+        function autoCalculateTotal() {
+            const qtyEl = document.getElementById('dyn_qty');
+            const rateEl = document.getElementById('dyn_rate');
+            const totalEl = document.getElementById('totalAmount');
+            const formulaBadge = document.getElementById('liveCalcFormulaBadge');
+            if (qtyEl && rateEl && totalEl) {
+                const qty = parseFloat(qtyEl.value) || 0;
+                const rate = parseFloat(rateEl.value) || 0;
+                const total = roundExact(qty * rate);
+                totalEl.value = total > 0 ? total : '';
+                if (formulaBadge) {
+                    formulaBadge.textContent = (qty > 0 && rate > 0) ? `${qty} × ₹${rate} = ₹${total}` : 'ऑटो जोड़';
+                }
+            }
+        }
+
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            const cat = CATEGORIES[currentTab];
+            const details = {};
+            cat.fields.forEach(f => {
+                const el = document.getElementById(`dyn_${f.id}`);
+                if (el) details[f.id] = el.value;
+            });
+
+            const accountName = getDefaultAccountDisplayName() || 'मेरा खाता';
+            const ownerId = getActiveUserId();
+            const entryDateVal = document.getElementById('entryDate').value;
+            const paidAmtVal = roundExact(parseFloat(document.getElementById('paidAmount').value) || 0);
+            const rawPaidDate = document.getElementById('paidDate') ? document.getElementById('paidDate').value : '';
+            const resolvedPaidDate = paidAmtVal > 0 ? (rawPaidDate || entryDateVal) : '';
+
+            const newRecord = {
+                id: 'rec-' + Date.now() + '-' + Math.random().toString(36).substring(2, 7),
+                ownerId: ownerId,
+                category: currentTab,
+                personName: accountName,
+                phone: '',
+                date: entryDateVal,
+                details,
+                totalAmount: roundExact(parseFloat(document.getElementById('totalAmount').value) || 0),
+                paidAmount: paidAmtVal,
+                paidDate: resolvedPaidDate,
+                note: document.getElementById('entryNote').value.trim(),
+                synced: false,
+                updatedAt: Date.now()
+            };
+
+            await saveRecordToLocalDB(newRecord);
+            allRecords = await getUserRecordsFromLocalDB();
+
+            document.getElementById('totalAmount').value = '';
+            document.getElementById('paidAmount').value = '0';
+            if (document.getElementById('paidDate')) document.getElementById('paidDate').value = '';
+            document.getElementById('entryNote').value = '';
+            renderDynamicFields();
+            renderRecords();
+
+            if (isAppOnline()) {
+                showToast('💾 आपका हिसाब सेव हुआ और क्लाउड पर सिंक हो रहा है...');
+                syncWithCloudflare(true);
+            } else {
+                showToast('📴 Offline सेव हो गया! ऑनलाइन होते ही ऑटो-सिंक होगा।');
+            }
+        }
+
+        async function markAsPaid(id) {
+            const rec = allRecords.find(r => r.id === id);
+            if (!rec) return;
+            const todayStr = new Date().toISOString().split('T')[0];
+            rec.paidAmount = roundExact(rec.totalAmount);
+            rec.paidDate = todayStr;
+            rec.synced = false;
+            rec.updatedAt = Date.now();
+            await saveRecordToLocalDB(rec);
+            allRecords = await getUserRecordsFromLocalDB();
+            renderRecords();
+            showToast(`✅ पूरा भुगतान (${todayStr}) को जमा दर्ज किया गया`);
+            if (isAppOnline()) syncWithCloudflare(true);
+        }
+
+        function requestDeleteRecord(id) {
+            const rec = allRecords.find(r => r.id === id);
+            if (!rec) return;
+            pendingDeleteId = id;
+            const catObj = CATEGORIES[rec.category] || DEFAULT_CATEGORIES.dairy;
+            const summary = catObj.formatSummary(rec.details || {});
+            document.getElementById('deleteRecordPreview').innerHTML = `
+                <p><b>नाम:</b> ${escapeHTML(rec.personName)} (${rec.date})</p>
+                <p><b>विवरण:</b> ${escapeHTML(summary)}</p>
+                <p><b>कुल राशि:</b> ₹${formatNum(rec.totalAmount)}</p>
+            `;
+            document.getElementById('deleteWarningModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeDeleteWarningModal() {
+            pendingDeleteId = null;
+            document.getElementById('deleteWarningModal').classList.add('hidden');
+        }
+
+        async function confirmDeleteRecord() {
+            if (!pendingDeleteId) return;
+            const idToDelete = pendingDeleteId;
+            const ownerId = getActiveUserId();
+            await recordDeletionTombstone(idToDelete, ownerId);
+            await deleteRecordFromLocalDB(idToDelete);
+            allRecords = await getUserRecordsFromLocalDB();
+            closeDeleteWarningModal();
+            renderRecords();
+            showToast('🗑️ रिकॉर्ड चेतावनी के बाद हटा दिया गया');
+            if (isAppOnline()) syncWithCloudflare(true);
+        }
+
+        function renderRecords() {
+            const searchQuery = document.getElementById('searchInput').value.toLowerCase();
+            const filterMode = document.getElementById('filterSyncStatus').value;
+
+            const tabRecords = allRecords
+                .filter(r => r.category === currentTab)
+                .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+
+            let totalAmt = 0;
+            let paidAmtTotal = 0;
+            let pendingAmt = 0;
+            tabRecords.forEach(r => {
+                const tot = roundExact(r.totalAmount || 0);
+                const pd = roundExact(r.paidAmount || 0);
+                totalAmt = roundExact(totalAmt + tot);
+                paidAmtTotal = roundExact(paidAmtTotal + pd);
+                const due = roundExact(tot - pd);
+                if (due > 0) pendingAmt = roundExact(pendingAmt + due);
+            });
+
+            const totalUnsynced = allRecords.filter(r => !r.synced).length;
+
+            document.getElementById('statTotalAmount').textContent = `₹${formatNum(totalAmt)}`;
+            document.getElementById('statEntryCount').textContent = `${tabRecords.length} एंट्री`;
+            if (document.getElementById('statPaidAmount')) {
+                document.getElementById('statPaidAmount').textContent = `₹${formatNum(paidAmtTotal)}`;
+            }
+            document.getElementById('statPendingAmount').textContent = `₹${formatNum(pendingAmt)}`;
+            document.getElementById('statUnsyncedCount').textContent = totalUnsynced === 0 ? '☁️ ऑटो-सिंक सक्रिय' : `⏳ ${totalUnsynced} सिंक बाकी`;
+
+            const pct = totalAmt > 0 ? Math.min(100, Math.round((paidAmtTotal / totalAmt) * 100)) : 0;
+            const progBar = document.getElementById('paymentProgressBar');
+            const pctLabel = document.getElementById('paymentPercentLabel');
+            if (progBar) progBar.style.width = `${pct}%`;
+            if (pctLabel) pctLabel.textContent = `${pct}% भुगतान पूरा`;
+
+            const filtered = tabRecords.filter(r => {
+                const catObj = CATEGORIES[r.category] || DEFAULT_CATEGORIES.dairy;
+                const summary = catObj.formatSummary(r.details || {});
+                const matchesSearch = r.date.toLowerCase().includes(searchQuery) ||
+                    summary.toLowerCase().includes(searchQuery) ||
+                    (r.note && r.note.toLowerCase().includes(searchQuery));
+                if (!matchesSearch) return false;
+                if (filterMode === 'pending_due') return roundExact(r.totalAmount - r.paidAmount) > 0;
+                if (filterMode === 'paid_only') return roundExact(r.totalAmount - r.paidAmount) <= 0;
+                if (filterMode === 'unsynced') return !r.synced;
+                return true;
+            });
+
+            const listEl = document.getElementById('recordsList');
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="col-span-full glass-card rounded-3xl p-8 text-center border border-dashed border-gray-300 text-gray-500 animate-entry">
+                        <i data-lucide="sparkles" class="w-10 h-10 mx-auto text-emerald-400 mb-2"></i>
+                        <p class="font-bold text-sm text-gray-700">अभी कोई हिसाब दर्ज नहीं है</p>
+                        <p class="text-xs mt-1">ऊपर एक-टैप बटन दबाकर तुरंत अपना पहला हिसाब जोड़ें।</p>
+                    </div>
+                `;
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+
+            listEl.innerHTML = filtered.map((r, idx) => {
+                const totVal = roundExact(Number(r.totalAmount) || 0);
+                const paidVal = roundExact(Number(r.paidAmount) || 0);
+                const due = Math.max(0, roundExact(totVal - paidVal));
+                const isPaid = due === 0;
+                const paidPct = totVal > 0 ? Math.min(100, Math.round((paidVal / totVal) * 100)) : 100;
+                const catObj = CATEGORIES[r.category] || DEFAULT_CATEGORIES.dairy;
+                const summaryText = catObj.formatSummary(r.details || {});
+                const paidDateText = r.paidDate || (paidVal > 0 ? r.date : '');
+
+                return `
+                    <div onclick="openDayPreviewModal('${r.date}', '${r.id}')" style="animation-delay: ${Math.min(idx * 45, 300)}ms" class="cursor-pointer glass-card animate-entry rounded-3xl overflow-hidden shadow-sm border-l-4 ${isPaid ? 'border-l-teal-500' : 'border-l-amber-500'} flex flex-col justify-between relative group">
+                        <div class="p-4 space-y-2.5">
+                            <!-- Top Pill Row -->
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2.5 py-0.5 rounded-lg bg-sky-950 text-white text-[11px] font-bold flex items-center gap-1 group-hover:bg-cyan-700 transition">
+                                        <i data-lucide="eye" class="w-3 h-3 text-cyan-300"></i> ${r.date}
+                                    </span>
+                                    ${r.synced
+                                        ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold flex items-center gap-1"><i data-lucide="cloud-check" class="w-3 h-3"></i> सिंक</span>`
+                                        : `<span class="text-[10px] px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 font-bold flex items-center gap-1"><i data-lucide="cloud-off" class="w-3 h-3"></i> लोकल</span>`
+                                    }
+                                </div>
+                                ${isPaid
+                                    ? `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">✓ चुकता</span>`
+                                    : `<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">बाकी ₹${formatNum(due)}</span>`
+                                }
+                            </div>
+
+                            <!-- Main Item Detail -->
+                            <div>
+                                <p class="text-sm font-bold text-gray-900 leading-snug">${escapeHTML(summaryText)}</p>
+                                ${r.note ? `<p class="text-xs text-cyan-900 font-semibold mt-0.5 flex items-center gap-1"><i data-lucide="tag" class="w-3 h-3"></i> ${escapeHTML(r.note)}</p>` : ''}
+                            </div>
+
+                            <!-- Visual Payment Mini Bar -->
+                            <div class="bg-sky-50/70 rounded-2xl p-2.5 border border-cyan-100 space-y-1.5">
+                                <div class="flex items-center justify-between text-xs">
+                                    <span class="text-gray-600 font-medium">कुल: <b class="text-gray-900 text-sm">₹${formatNum(totVal)}</b></span>
+                                    <span class="text-emerald-700 font-bold">जमा: ₹${formatNum(paidVal)} ${paidVal > 0 ? `<span class="text-[10px] text-gray-500 font-normal">(${paidDateText})</span>` : ''}</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full ${isPaid ? 'bg-teal-500' : 'bg-amber-500'} transition-all duration-500" style="width: ${paidPct}%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Quick Action Strip -->
+                        <div onclick="event.stopPropagation()" class="px-4 py-2 bg-sky-50/60 border-t border-cyan-100 flex items-center justify-between gap-2">
+                            <button onclick="openPersonParchi('', '${r.category}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-amber-900 bg-amber-100/90 hover:bg-amber-200 transition flex items-center gap-1">
+                                <i data-lucide="share-2" class="w-3 h-3"></i>
+                                <span>पर्ची / WhatsApp</span>
+                            </button>
+
+                            <div class="flex items-center gap-1.5">
+                                ${!isPaid ? `
+                                    <button onclick="markAsPaid('${r.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-600 text-white hover:bg-teal-700 transition flex items-center gap-1 shadow-2xs">
+                                        <i data-lucide="check" class="w-3 h-3"></i>
+                                        <span>जमा करें</span>
+                                    </button>
+                                ` : ''}
+                                <button onclick="requestDeleteRecord('${r.id}')" class="p-1.5 rounded-lg text-gray-400 hover:text-rose-600 hover:bg-rose-50 transition" title="हटाएं">
+                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        // ==========================================
+        // 4B. SINGLE-DAY PREVIEW & DATE-TO-DATE AUTO-PDF DELETE
+        // ==========================================
+        function openDayPreviewModal(dateStr, highlightId = '') {
+            const dayItems = allRecords.filter(r => r.date === dateStr);
+            const titleEl = document.getElementById('dayPreviewTitle');
+            const bodyEl = document.getElementById('dayPreviewBody');
+            const stmtBtn = document.getElementById('dayPreviewStmtBtn');
+
+            titleEl.textContent = `तारीख ${dateStr} का पूरा हिसाब (${dayItems.length} एंट्री)`;
+
+            let dayTotal = 0;
+            let dayPaid = 0;
+            dayItems.forEach(item => {
+                dayTotal = roundExact(dayTotal + (Number(item.totalAmount) || 0));
+                dayPaid = roundExact(dayPaid + (Number(item.paidAmount) || 0));
+            });
+            const dayDue = Math.max(0, roundExact(dayTotal - dayPaid));
+
+            const cardsHTML = dayItems.map(item => {
+                const catObj = CATEGORIES[item.category] || DEFAULT_CATEGORIES.dairy;
+                const summary = catObj.formatSummary(item.details || {});
+                const tot = roundExact(Number(item.totalAmount) || 0);
+                const pd = roundExact(Number(item.paidAmount) || 0);
+                const due = Math.max(0, roundExact(tot - pd));
+                const isSelected = item.id === highlightId;
+
+                return `
+                    <div class="p-3.5 rounded-2xl border ${isSelected ? 'bg-cyan-50/90 border-cyan-400 shadow-sm' : 'bg-white border-gray-200'} space-y-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900">${escapeHTML(catObj.name)}</span>
+                            <span class="text-xs font-bold ${due > 0 ? 'text-rose-600' : 'text-emerald-700'}">${due > 0 ? `बाकी: ₹${formatNum(due)}` : '✓ पूरा जमा'}</span>
+                        </div>
+                        <p class="text-sm font-bold text-gray-900">${escapeHTML(summary)}</p>
+                        ${item.note ? `<p class="text-xs text-cyan-800 font-medium">विवरण: ${escapeHTML(item.note)}</p>` : ''}
+                        <div class="flex items-center justify-between text-xs pt-1 border-t border-gray-100 text-gray-600">
+                            <span>कुल बिल: <b class="text-gray-900">₹${formatNum(tot)}</b></span>
+                            <span>जमा: <b class="text-emerald-700">₹${formatNum(pd)}</b> ${pd > 0 && item.paidDate ? `(${item.paidDate})` : ''}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            bodyEl.innerHTML = `
+                <div class="grid grid-cols-3 gap-2 bg-gradient-to-r from-sky-900 to-teal-900 text-white p-3 rounded-2xl text-center">
+                    <div>
+                        <p class="text-[10px] text-cyan-200">इस दिन का कुल</p>
+                        <p class="text-sm font-extrabold">₹${formatNum(dayTotal)}</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-cyan-200">कुल जमा</p>
+                        <p class="text-sm font-extrabold text-emerald-300">₹${formatNum(dayPaid)}</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-cyan-200">कुल बाकी</p>
+                        <p class="text-sm font-extrabold text-amber-300">₹${formatNum(dayDue)}</p>
+                    </div>
+                </div>
+                <div class="space-y-2.5">${cardsHTML}</div>
+            `;
+
+            stmtBtn.onclick = () => {
+                closeDayPreviewModal();
+                openStatementModal();
+                document.getElementById('stmtFromDate').value = dateStr;
+                document.getElementById('stmtToDate').value = dateStr;
+                generateStatementPreview();
+            };
+
+            document.getElementById('dayPreviewModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeDayPreviewModal() {
+            document.getElementById('dayPreviewModal').classList.add('hidden');
+        }
+
+        function openDateRangeDeleteModal() {
+            const sel = document.getElementById('delCategoryFilter');
+            if (sel) {
+                const opts = Object.keys(CATEGORIES).map(k => `<option value="${k}">सिर्फ ${escapeHTML(CATEGORIES[k].name)}</option>`).join('');
+                sel.innerHTML = `<option value="all">सभी श्रेणियां (सारा हिसाब)</option>${opts}`;
+            }
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('delFromDate').value = '';
+            document.getElementById('delToDate').value = today;
+            updateDateDeletePreviewCount();
+            document.getElementById('dateRangeDeleteModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeDateRangeDeleteModal() {
+            document.getElementById('dateRangeDeleteModal').classList.add('hidden');
+        }
+
+        function getMatchingRecordsForDateDelete() {
+            const fromDate = document.getElementById('delFromDate').value;
+            const toDate = document.getElementById('delToDate').value;
+            const catFilter = document.getElementById('delCategoryFilter').value;
+            if (!fromDate || !toDate) return [];
+
+            return allRecords.filter(r => {
+                if (r.date < fromDate || r.date > toDate) return false;
+                if (catFilter !== 'all' && r.category !== catFilter) return false;
+                return true;
+            }).sort((a, b) => a.date.localeCompare(b.date));
+        }
+
+        function updateDateDeletePreviewCount() {
+            const box = document.getElementById('dateDeleteSummaryBox');
+            if (!box) return;
+            const fromDate = document.getElementById('delFromDate').value;
+            const toDate = document.getElementById('delToDate').value;
+            if (!fromDate || !toDate) {
+                box.innerHTML = 'कृपया शुरुआत (From) और अंतिम (To) दोनों तारीख चुनें।';
+                return;
+            }
+            const matched = getMatchingRecordsForDateDelete();
+            const sumTotal = matched.reduce((acc, r) => roundExact(acc + (Number(r.totalAmount) || 0)), 0);
+            box.innerHTML = `
+                <p>चयनित अवधि (<b>${fromDate}</b> से <b>${toDate}</b>) में कुल <b>${matched.length} रिकॉर्ड</b> मिले हैं।</p>
+                <p class="mt-1">कुल राशि: <b>₹${formatNum(sumTotal)}</b> — PDF डाउनलोड या डिलीट करने के लिए तैयार।</p>
+            `;
+        }
+
+        function generateAutoBackupPDF(recordsToBackup, fromDate, toDate) {
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                throw new Error('PDF लाइब्रेरी लोड नहीं हुई');
+            }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const accountOwner = getDefaultAccountDisplayName() || getActiveUserId();
+
+            const catColors = {
+                dairy: [2, 132, 199],
+                chakki: [217, 119, 6],
+                pani: [13, 148, 136],
+                jutai: [22, 163, 74]
+            };
+
+            const drawWatermarkAndHeader = (pageNum) => {
+                doc.setDrawColor(14, 116, 144);
+                doc.setLineWidth(0.6);
+                doc.rect(7, 7, 196, 283);
+
+                doc.saveGraphicsState();
+                doc.setTextColor(219, 238, 248);
+                doc.setFontSize(48);
+                doc.setFont('helvetica', 'bold');
+                doc.text('ANURAJ', 40, 140, { angle: 32 });
+                doc.text('ANURAJ', 55, 240, { angle: 32 });
+                doc.restoreGraphicsState();
+
+                doc.setFillColor(12, 74, 110);
+                doc.rect(10, 10, 190, 15, 'F');
+                doc.setFillColor(13, 148, 136);
+                doc.rect(10, 25, 190, 9, 'F');
+
+                doc.setTextColor(255, 255, 255);
+                doc.setFontSize(14);
+                doc.setFont('helvetica', 'bold');
+                doc.text('GRAMIN DIGITAL KHATA - COLORFUL STATEMENT', 14, 19.5);
+
+                doc.setFontSize(9);
+                doc.setFont('helvetica', 'bold');
+                const safeOwner = String(accountOwner || '').replace(/[^\x20-\x7E]/g, '').trim() || 'User Account';
+                doc.text(`Account: ${safeOwner}   |   Period: ${fromDate} to ${toDate}   |   ANURAJ   |   Page ${pageNum}`, 14, 30.8);
+            };
+
+            let pageNum = 1;
+            drawWatermarkAndHeader(pageNum);
+
+            let y = 41;
+            doc.setFillColor(30, 58, 138);
+            doc.rect(10, y - 5, 190, 8, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(9);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Date', 13, y);
+            doc.text('Category', 39, y);
+            doc.text('Details / Qty x Rate', 73, y);
+            doc.text('Total', 142, y);
+            doc.text('Paid', 165, y);
+            doc.text('Due', 186, y);
+            y += 7;
+
+            let grandTotal = 0;
+            let grandPaid = 0;
+
+            recordsToBackup.forEach((r, idx) => {
+                if (y > 265) {
+                    doc.addPage();
+                    pageNum++;
+                    drawWatermarkAndHeader(pageNum);
+                    y = 41;
+                    doc.setFillColor(30, 58, 138);
+                    doc.rect(10, y - 5, 190, 8, 'F');
+                    doc.setTextColor(255, 255, 255);
+                    doc.setFontSize(9);
+                    doc.setFont('helvetica', 'bold');
+                    doc.text('Date', 13, y);
+                    doc.text('Category', 39, y);
+                    doc.text('Details / Qty x Rate', 73, y);
+                    doc.text('Total', 142, y);
+                    doc.text('Paid', 165, y);
+                    doc.text('Due', 186, y);
+                    y += 7;
+                }
+
+                if (idx % 2 === 0) {
+                    doc.setFillColor(240, 249, 255);
+                    doc.rect(10, y - 4.5, 190, 7, 'F');
+                }
+
+                const tot = roundExact(Number(r.totalAmount) || 0);
+                const pd = roundExact(Number(r.paidAmount) || 0);
+                const due = Math.max(0, roundExact(tot - pd));
+                grandTotal = roundExact(grandTotal + tot);
+                grandPaid = roundExact(grandPaid + pd);
+
+                const d = r.details || {};
+                const qtyRateInfo = `${d.qty || '-'} x Rs.${d.rate || '-'}${r.note ? ' (' + r.note + ')' : ''}`;
+                const cleanAscii = (str) => String(str || '').replace(/[^\x20-\x7E]/g, '').trim() || r.category.toUpperCase();
+                const badgeColor = catColors[r.category] || [124, 58, 237];
+
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8.5);
+                doc.setTextColor(30, 41, 59);
+                doc.text(String(r.date), 13, y);
+
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(badgeColor[0], badgeColor[1], badgeColor[2]);
+                doc.text(cleanAscii(r.category).toUpperCase().substring(0, 14), 39, y);
+
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(51, 65, 85);
+                doc.text(cleanAscii(qtyRateInfo).substring(0, 34), 73, y);
+
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(15, 23, 42);
+                doc.text(`Rs.${tot.toFixed(2)}`, 142, y);
+
+                doc.setTextColor(5, 150, 105);
+                doc.text(`Rs.${pd.toFixed(2)}`, 165, y);
+
+                if (due > 0) {
+                    doc.setTextColor(225, 29, 72);
+                } else {
+                    doc.setTextColor(100, 116, 139);
+                }
+                doc.text(`Rs.${due.toFixed(2)}`, 186, y);
+                y += 7;
+            });
+
+            const grandDue = Math.max(0, roundExact(grandTotal - grandPaid));
+            y += 4;
+            if (y > 268) {
+                doc.addPage();
+                pageNum++;
+                drawWatermarkAndHeader(pageNum);
+                y = 44;
+            }
+
+            doc.setFillColor(3, 105, 161);
+            doc.roundedRect(10, y, 60, 16, 2, 2, 'F');
+            doc.setFillColor(5, 150, 105);
+            doc.roundedRect(75, y, 60, 16, 2, 2, 'F');
+            doc.setFillColor(grandDue > 0 ? 225 : 71, grandDue > 0 ? 29 : 85, grandDue > 0 ? 72 : 105);
+            doc.roundedRect(140, y, 60, 16, 2, 2, 'F');
+
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(8);
+            doc.setFont('helvetica', 'normal');
+            doc.text('GRAND TOTAL BILL', 14, y + 5.5);
+            doc.text('TOTAL PAID AMOUNT', 79, y + 5.5);
+            doc.text('BALANCE DUE AMOUNT', 144, y + 5.5);
+
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'bold');
+            doc.text(`Rs. ${grandTotal.toFixed(2)}`, 14, y + 12.5);
+            doc.text(`Rs. ${grandPaid.toFixed(2)}`, 79, y + 12.5);
+            doc.text(`Rs. ${grandDue.toFixed(2)}`, 144, y + 12.5);
+
+            const fileName = `Anuraj_Khata_Report_${fromDate}_to_${toDate}.pdf`;
+            doc.save(fileName);
+        }
+
+        function downloadDateRangePDFOnly() {
+            const fromDate = document.getElementById('delFromDate').value;
+            const toDate = document.getElementById('delToDate').value;
+            if (!fromDate || !toDate) {
+                showToast('⚠️ कृपया शुरुआत और अंतिम दोनों तारीख चुनें।');
+                return;
+            }
+            if (fromDate > toDate) {
+                showToast('⚠️ शुरुआत की तारीख अंतिम तारीख से बड़ी नहीं हो सकती।');
+                return;
+            }
+            const matched = getMatchingRecordsForDateDelete();
+            if (matched.length === 0) {
+                showToast('ℹ️ चुनी गई तारीखों के बीच कोई रिकॉर्ड नहीं मिला।');
+                return;
+            }
+            try {
+                generateAutoBackupPDF(matched, fromDate, toDate);
+                showToast(`📄 ${matched.length} रिकॉर्ड की रंगीन PDF डाउनलोड हो गई (डेटा सुरक्षित है)!`);
+            } catch (err) {
+                console.error('PDF Download failed:', err);
+                showToast('❌ PDF डाउनलोड करने में समस्या आई।');
+            }
+        }
+
+        async function executeDateRangeDeleteWithAutoPDF() {
+            const fromDate = document.getElementById('delFromDate').value;
+            const toDate = document.getElementById('delToDate').value;
+            if (!fromDate || !toDate) {
+                showToast('⚠️ कृपया शुरुआत और अंतिम दोनों तारीख चुनें।');
+                return;
+            }
+            if (fromDate > toDate) {
+                showToast('⚠️ शुरुआत की तारीख अंतिम तारीख से बड़ी नहीं हो सकती।');
+                return;
+            }
+
+            const matched = getMatchingRecordsForDateDelete();
+            if (matched.length === 0) {
+                showToast('ℹ️ चुनी गई तारीखों के बीच कोई रिकॉर्ड नहीं मिला।');
+                return;
+            }
+
+            try {
+                generateAutoBackupPDF(matched, fromDate, toDate);
+
+                const ownerId = getActiveUserId();
+                for (const rec of matched) {
+                    await recordDeletionTombstone(rec.id, ownerId);
+                    await deleteRecordFromLocalDB(rec.id);
+                }
+
+                allRecords = await getUserRecordsFromLocalDB();
+                closeDateRangeDeleteModal();
+                renderRecords();
+                showToast(`📄 रंगीन PDF बैकअप डाउनलोड हो गया और ${matched.length} रिकॉर्ड सुरक्षित हटा दिए गए!`);
+                if (isAppOnline()) syncWithCloudflare(true);
+            } catch (err) {
+                console.error('Auto PDF Delete failed:', err);
+                showToast('❌ PDF बैकअप नहीं बन सका, इसलिए कोई भी डेटा डिलीट नहीं किया गया।');
+            }
+        }
+
+        // ==========================================
+        // 5. DATE-TO-DATE STATEMENT & WHATSAPP PARCHI
+        // ==========================================
+        function openStatementModal() {
+            populateStatementCategoryOptions();
+            const today = new Date().toISOString().split('T')[0];
+            const firstOfMonth = today.slice(0, 8) + '01';
+            document.getElementById('stmtPerson').value = '';
+            document.getElementById('stmtFromDate').value = firstOfMonth;
+            document.getElementById('stmtToDate').value = today;
+            generateStatementPreview();
+            document.getElementById('statementModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function openPersonParchi(personQuery = '', categoryKey = 'all_separate') {
+            populateStatementCategoryOptions();
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('stmtPerson').value = personQuery;
+            document.getElementById('stmtCategory').value = categoryKey || 'all_separate';
+            document.getElementById('stmtFromDate').value = '';
+            document.getElementById('stmtToDate').value = today;
+            generateStatementPreview();
+            document.getElementById('statementModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeStatementModal() {
+            document.getElementById('statementModal').classList.add('hidden');
+        }
+
+        function setStmtQuickRange(mode) {
+            const today = new Date().toISOString().split('T')[0];
+            if (mode === 'month') {
+                document.getElementById('stmtFromDate').value = today.slice(0, 8) + '01';
+                document.getElementById('stmtToDate').value = today;
+            } else {
+                document.getElementById('stmtFromDate').value = '';
+                document.getElementById('stmtToDate').value = today;
+            }
+            generateStatementPreview();
+        }
+
+        function generateStatementPreview() {
+            const query = (document.getElementById('stmtPerson').value || '').trim().toLowerCase();
+            const catFilter = document.getElementById('stmtCategory').value || 'all_separate';
+            const fromDate = document.getElementById('stmtFromDate').value;
+            const toDate = document.getElementById('stmtToDate').value;
+
+            const filtered = allRecords.filter(r => {
+                if (fromDate && r.date < fromDate) return false;
+                if (toDate && r.date > toDate) return false;
+                if (catFilter !== 'all_separate' && r.category !== catFilter) return false;
+                if (query) {
+                    const catObj = CATEGORIES[r.category] || DEFAULT_CATEGORIES.dairy;
+                    const summary = catObj.formatSummary(r.details || {});
+                    const hay = `${r.personName || ''} ${r.note || ''} ${summary}`.toLowerCase();
+                    if (!hay.includes(query)) return false;
+                }
+                return true;
+            }).sort((a, b) => a.date.localeCompare(b.date));
+
+            const accountTitle = getDefaultAccountDisplayName() || 'मेरा व्यक्तिगत खाता';
+            const rangeText = `${fromDate || 'शुरुआत'} से ${toDate || 'आज तक'}`;
+
+            let grandTotal = 0;
+            let grandPaid = 0;
+            const grouped = {};
+
+            filtered.forEach(r => {
+                if (!grouped[r.category]) grouped[r.category] = [];
+                grouped[r.category].push(r);
+                grandTotal = roundExact(grandTotal + (Number(r.totalAmount) || 0));
+                grandPaid = roundExact(grandPaid + (Number(r.paidAmount) || 0));
+            });
+            const grandDue = Math.max(0, roundExact(grandTotal - grandPaid));
+
+            const receiptArea = document.getElementById('printableReceiptArea');
+            if (filtered.length === 0) {
+                receiptArea.innerHTML = `
+                    <div class="text-center py-8 text-gray-500 text-xs">
+                        <p class="font-bold text-sm text-gray-700">इस अवधि में कोई रिकॉर्ड नहीं मिला</p>
+                        <p class="mt-1">तारीख या श्रेणी बदलकर देखें।</p>
+                    </div>
+                `;
+                latestWhatsAppText = `*मेरा ग्रामीण खाता (ANURAJ)*\nखाता: ${accountTitle}\nअवधि: ${rangeText}\nकोई रिकॉर्ड नहीं मिला।`;
+                return;
+            }
+
+            let waLines = [
+                `*🧾 ग्रामीण डिजिटल खाता पर्ची (ANURAJ)*`,
+                `👤 खाता: *${accountTitle}*`,
+                `📅 अवधि: *${rangeText}*`,
+                `────────────────────`
+            ];
+
+            const sectionsHTML = Object.keys(grouped).map(catKey => {
+                const items = grouped[catKey];
+                const catObj = CATEGORIES[catKey] || DEFAULT_CATEGORIES.dairy;
+                let secTotal = 0;
+                let secPaid = 0;
+
+                waLines.push(`\n*📂 ${catObj.name}*`);
+
+                const rows = items.map(item => {
+                    const tot = roundExact(Number(item.totalAmount) || 0);
+                    const pd = roundExact(Number(item.paidAmount) || 0);
+                    const due = Math.max(0, roundExact(tot - pd));
+                    secTotal = roundExact(secTotal + tot);
+                    secPaid = roundExact(secPaid + pd);
+                    const summary = catObj.formatSummary(item.details || {});
+                    const paidInfo = pd > 0 ? `जमा ₹${formatNum(pd)} (${item.paidDate || item.date})` : 'जमा ₹0';
+
+                    waLines.push(`• ${item.date}: ${summary}${item.note ? ` [${item.note}]` : ''} => बिल ₹${formatNum(tot)} | ${paidInfo}`);
+
+                    return `
+                        <tr class="border-b border-gray-100 text-[11px]">
+                            <td class="py-1.5 pr-2 font-semibold text-gray-700 whitespace-nowrap">${item.date}</td>
+                            <td class="py-1.5 pr-2 text-gray-800">${escapeHTML(summary)}${item.note ? ` <span class="text-sky-700 font-semibold">(${escapeHTML(item.note)})</span>` : ''}</td>
+                            <td class="py-1.5 text-right font-bold text-gray-900">₹${formatNum(tot)}</td>
+                            <td class="py-1.5 text-right text-emerald-700 font-semibold">₹${formatNum(pd)}${pd > 0 ? `<div class="text-[9px] text-gray-500">${item.paidDate || item.date}</div>` : ''}</td>
+                            <td class="py-1.5 text-right font-bold ${due > 0 ? 'text-rose-600' : 'text-gray-400'}">₹${formatNum(due)}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                const secDue = Math.max(0, roundExact(secTotal - secPaid));
+                waLines.push(`👉 *${catObj.name} योग:* कुल ₹${formatNum(secTotal)} | जमा ₹${formatNum(secPaid)} | बाकी ₹${formatNum(secDue)}`);
+
+                return `
+                    <div class="border border-gray-200 rounded-xl overflow-hidden">
+                        <div class="bg-sky-50 px-3 py-1.5 flex items-center justify-between text-xs font-bold text-sky-950 border-b border-sky-100">
+                            <span>${escapeHTML(catObj.name)} (${items.length} एंट्री)</span>
+                            <span>बाकी: ₹${formatNum(secDue)}</span>
+                        </div>
+                        <div class="p-2.5 overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="text-[10px] text-gray-500 border-b border-gray-200">
+                                        <th class="pb-1">तारीख</th>
+                                        <th class="pb-1">विवरण</th>
+                                        <th class="pb-1 text-right">बिल</th>
+                                        <th class="pb-1 text-right">जमा</th>
+                                        <th class="pb-1 text-right">बाकी</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rows}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            waLines.push(`\n────────────────────`);
+            waLines.push(`💰 *कुल बिल:* ₹${formatNum(grandTotal)}`);
+            waLines.push(`✅ *कुल जमा:* ₹${formatNum(grandPaid)}`);
+            waLines.push(`⏳ *कुल बाकी राशि:* ₹${formatNum(grandDue)}`);
+            waLines.push(`_Watermark: ANURAJ Digital Khata_`);
+            latestWhatsAppText = waLines.join('\n');
+
+            receiptArea.innerHTML = `
+                <div class="relative overflow-hidden space-y-3">
+                    <div class="flex items-start justify-between border-b-2 border-gray-200 pb-3">
+                        <div>
+                            <h4 class="text-base font-extrabold text-sky-950">मेरा ग्रामीण डिजिटल खाता</h4>
+                            <p class="text-xs font-semibold text-gray-600">खाता: ${escapeHTML(accountTitle)}</p>
+                            <p class="text-[11px] text-gray-500">अवधि: ${escapeHTML(rangeText)}</p>
+                        </div>
+                        <span class="text-[10px] font-black tracking-widest px-2 py-1 rounded bg-sky-100 text-sky-900">ANURAJ</span>
+                    </div>
+
+                    <div class="space-y-3">${sectionsHTML}</div>
+
+                    <div class="bg-slate-900 text-white rounded-xl p-3 grid grid-cols-3 gap-2 text-center">
+                        <div>
+                            <p class="text-[10px] text-slate-300">कुल बिल</p>
+                            <p class="text-sm font-extrabold">₹${formatNum(grandTotal)}</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-emerald-300">कुल जमा</p>
+                            <p class="text-sm font-extrabold text-emerald-300">₹${formatNum(grandPaid)}</p>
+                        </div>
+                        <div>
+                            <p class="text-[10px] text-amber-300">कुल बाकी</p>
+                            <p class="text-sm font-extrabold text-amber-300">₹${formatNum(grandDue)}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function copyStatementText() {
+            if (!latestWhatsAppText) return;
+            const ta = document.createElement('textarea');
+            ta.value = latestWhatsAppText;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('📋 हिसाब पर्ची कॉपी हो गई!');
+        }
+
+        function sendStatementToWhatsApp() {
+            if (!latestWhatsAppText) return;
+            const url = `https://wa.me/?text=${encodeURIComponent(latestWhatsAppText)}`;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+
+        function downloadStatementPDFOnly() {
+            const query = (document.getElementById('stmtPerson').value || '').trim().toLowerCase();
+            const catFilter = document.getElementById('stmtCategory').value || 'all_separate';
+            const fromDate = document.getElementById('stmtFromDate').value || 'Start';
+            const toDate = document.getElementById('stmtToDate').value || new Date().toISOString().split('T')[0];
+
+            const filtered = allRecords.filter(r => {
+                if (document.getElementById('stmtFromDate').value && r.date < document.getElementById('stmtFromDate').value) return false;
+                if (document.getElementById('stmtToDate').value && r.date > document.getElementById('stmtToDate').value) return false;
+                if (catFilter !== 'all_separate' && r.category !== catFilter) return false;
+                if (query) {
+                    const catObj = CATEGORIES[r.category] || DEFAULT_CATEGORIES.dairy;
+                    const summary = catObj.formatSummary(r.details || {});
+                    const hay = `${r.personName || ''} ${r.note || ''} ${summary}`.toLowerCase();
+                    if (!hay.includes(query)) return false;
+                }
+                return true;
+            }).sort((a, b) => a.date.localeCompare(b.date));
+
+            if (filtered.length === 0) {
+                showToast('ℹ️ PDF बनाने के लिए इस अवधि में कोई रिकॉर्ड नहीं मिला।');
+                return;
+            }
+            try {
+                generateAutoBackupPDF(filtered, fromDate, toDate);
+                showToast('📄 तारीख से तारीख हिसाब की रंगीन PDF डाउनलोड हो गई!');
+            } catch (err) {
+                console.error('Statement PDF failed:', err);
+                showToast('❌ PDF डाउनलोड करने में समस्या आई।');
+            }
+        }
+
+        // ==========================================
+        // 6. CLOUDFLARE SETTINGS, NETWORK STATUS & INIT
+        // ==========================================
+        function openCloudflareModal() {
+            const cfg = getCloudflareConfig();
+            document.getElementById('cfWorkerUrl').value = cfg.url;
+            document.getElementById('cfSyncKey').value = cfg.syncKey;
+            document.getElementById('cloudflareModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+        }
+
+        function closeCloudflareModal() {
+            document.getElementById('cloudflareModal').classList.add('hidden');
+        }
+
+        function saveCloudflareSettings() {
+            const url = document.getElementById('cfWorkerUrl').value.trim();
+            const key = document.getElementById('cfSyncKey').value.trim() || 'gaon-khata-2025';
+            localStorage.setItem('cf_worker_url', url);
+            localStorage.setItem('cf_sync_key', key);
+            closeCloudflareModal();
+            showToast('☁️ Cloudflare सेटिंग्स सेव हो गईं!');
+            syncWithCloudflare(false);
+        }
+
+        function triggerManualSync() {
+            syncWithCloudflare(false);
+        }
+
+        function updateNetworkUI(state = null) {
+            const badge = document.getElementById('syncStatusBadge');
+            const dot = document.getElementById('statusDot');
+            const text = document.getElementById('statusText');
+            if (!badge || !dot || !text) return;
+
+            if (state === 'syncing') {
+                badge.className = 'cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-950/60 border border-amber-400/50 text-amber-200 transition';
+                dot.className = 'relative w-2.5 h-2.5 rounded-full bg-amber-400 sync-pulse';
+                text.textContent = 'सिंक हो रहा है...';
+                return;
+            }
+
+            if (isAppOnline()) {
+                const hasWorkerUrl = Boolean(getCloudflareConfig().url);
+                const hasFirebaseLogged = Boolean(currentUser && currentUser.uid);
+                if (hasFirebaseLogged || hasWorkerUrl) {
+                    badge.className = 'cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-950/60 border border-emerald-500/40 text-emerald-100 transition';
+                    dot.className = 'relative w-2.5 h-2.5 rounded-full bg-emerald-400 sync-pulse';
+                    text.textContent = hasFirebaseLogged ? 'Online • Cloud जुड़ा है' : 'Online • CF जुड़ा है';
+                } else {
+                    badge.className = 'cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-sky-950/70 border border-sky-400/50 text-sky-100 transition';
+                    dot.className = 'relative w-2.5 h-2.5 rounded-full bg-sky-400';
+                    text.textContent = 'Online • Sign-In करें';
+                }
+            } else {
+                badge.className = 'cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-950/70 border border-rose-400/50 text-rose-200 transition';
+                dot.className = 'relative w-2.5 h-2.5 rounded-full bg-rose-400';
+                text.textContent = 'Offline • लोकल सेव';
+            }
+        }
+
+        let toastTimer = null;
+        function showToast(msg) {
+            const toastEl = document.getElementById('toastNotification');
+            const msgEl = document.getElementById('toastMessage');
+            const iconEl = document.getElementById('toastIcon');
+            if (!toastEl || !msgEl) return;
+
+            const firstChar = Array.from(msg)[0] || '✅';
+            const hasEmoji = /[^\w\s\u0900-\u097F]/.test(firstChar);
+            if (iconEl) iconEl.textContent = hasEmoji ? firstChar : '✅';
+            msgEl.textContent = hasEmoji ? msg.slice(firstChar.length).trim() : msg;
+
+            toastEl.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.classList.add('hidden');
+            }, 3400);
+        }
+
+        window.addEventListener('online', () => {
+            updateNetworkUI();
+            showToast('🌐 इंटरनेट वापस आ गया! क्लाउड से ऑटो-सिंक हो रहा है...');
+            syncWithCloudflare(true);
+        });
+
+        window.addEventListener('offline', () => {
+            updateNetworkUI();
+            showToast('📴 आप Offline हो गए हैं। सारा नया डेटा फोन में सेव रहेगा।');
+        });
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const today = new Date().toISOString().split('T')[0];
+                const entryDateEl = document.getElementById('entryDate');
+                if (entryDateEl) entryDateEl.value = today;
+
+                loadSavedGoogleUser();
+                loadCustomTemplates();
+                await initIndexedDB();
+                allRecords = await getUserRecordsFromLocalDB();
+
+                switchTab('dairy');
+                updateNetworkUI();
+                if (window.lucide) lucide.createIcons();
+
+                if (isAppOnline()) {
+                    syncWithCloudflare(true);
+                }
+            } catch (err) {
+                console.error('Initialization error:', err);
+                showToast('⚠️ ऐप शुरू करने में समस्या आई, पेज रीफ़्रेश करें।');
+            }
+        });
+    </script>
+</body>
+</html>
